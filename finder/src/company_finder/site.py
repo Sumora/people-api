@@ -9,31 +9,39 @@ Its front page first, then beside each other its legal page, contact, "about us"
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as TooSlow
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import unquote, urlsplit
 
 from whorunsit import pages, reading
 from whorunsit.find import Site, _start
 from whorunsit.lines import Sheet
 from whorunsit.lines import read as lines_of
+from whorunsit.names import listed_first
 from whorunsit.removed import registrable
 from whorunsit.web import REASONS, Page, one_website
+from whorunsit.words import TWO_LETTERS, fold
 from whorunsit.words import find as hits
-from whorunsit.words import fold
 
-from people_finder.site import Memory
+from people_finder.question import host
+from people_finder.site import SHUT, Memory
 
 from . import words
+from .stands import quoted
+
+_log = logging.getLogger("company_finder")
 
 FRONT_SECONDS, OTHERS_SECONDS = 14.0, 8.0  # how long we wait for the front page, and then for the others together
 WANTED = {"law": 2, "contact": 1, "about": 2, "order": 1}  # so many pages of each kind
 MOST_PAGES = 5  # beside the front page
+#: Of one page: lines, letters of one line, and letters in all that are looked at. An ordinary page has 30,000; a hostile one must not keep us busy.
+MOST_LINES, LONGEST, MOST_LETTERS = 3_000, 2_000, 120_000
 #: Letters of the beginning of a page, and of the lines further down that say something of the company.
 _ROOM = {
     "home": (1_100, 1_100),
@@ -48,19 +56,30 @@ _SMALL_PRINT = re.compile(
     r"prywatno|regulamin|soukrom|podminky|adatvedel|aszf|termeni|uvjeti|privatnost|privatumo|taisykles|политика|условия|конфиденциал",
     re.I,
 )
-#: What stands on an address that nobody uses.
-_EMPTY = re.compile(
-    r"domain (?:name )?(?:is |may be |might be )?(?:for sale|available|parked|has expired)|buy this domain|(?:this|the) (?:web)?site is (?:for sale|not published|currently unavailable)|"
-    r"domain parking|hugedomains|sedo domain|dan\.com|afternic|account (?:has been )?suspended|(?:website|site|page) is (?:coming soon|under (?:construction|maintenance))|"
-    r"under maintenance|default (?:web )?page|welcome to nginx|apache2? (?:ubuntu|debian|http server)|index of /|this site can.t be reached|website expired|"
-    r"diese domain (?:steht|ist)|domena (?:jest|na) |domaine (?:est )?a vendre|dominio (?:en|in) vend|strona w budowie",
+#: The titles of the gambling pages that are put on hacked websites and on addresses given up.
+_GAMBLING = re.compile(
+    r"\b(?:slots?|gacor|maxwin|scatter|togel|judi|rtp|situs|bandar|taruhan|sbobet|casinos?|jackpot|poker|mahjong|baccarat|free spins|betting|[a-z]{3,}(?:88|77|69|138|303|777|365))\b",
     re.I,
 )
+#: What stands on an address that its company has given up, and on one where nothing stands yet.
+_FOR_SALE = re.compile(
+    r"\b(?:this|the|your) domain (?:name )?(?:is |may be |might be )?(?:for sale|parked)|\bdomain (?:name )?(?:is |may be )?for sale|buy this domain|domain parking|hugedomains|sedo domain|(?<![\w.@-])dan\.com|afternic|"
+    r"diese domain steht|domena (?:jest )?na sprzedaz|\b(?:ce (?:nom de )?domaine|nom de domaine) (?:est )?a vendre|(?:este|questo) dominio (?:esta |e )?(?:en|in) vend",
+    re.I,
+)
+_EMPTY = re.compile(
+    r"domain (?:name )?(?:is )?(?:available|has expired)|(?:this|the) (?:web)?site is (?:for sale|not published|currently unavailable)|account (?:has been )?suspended|"
+    r"(?:website|site|page) is (?:coming soon|under (?:construction|maintenance))|under maintenance|(?:web)?site (?:has )?expired|default (?:web )?page|welcome to nginx|"
+    r"apache2? (?:ubuntu|debian|http server)|index of /|this site can.t be reached|diese domain ist|domena jest|strona w budowie",
+    re.I,
+)
+FOR_SALE, GAMBLING = "the address is for sale", "a gambling page stands on this address now"
 _FILLER = re.compile(
     r"(?i)\b123 (?:main|any|your|fake|demo|street)\b[^|]{0,12}|\b\d{3}\W{1,3}555\W{1,2}\d{4}\b|\blorem ipsum\b|\b(?:a great company name|your company name|sample page|anytown|company name here)\b|\byour\W?(?:name|email)@"
 )
 _NOT_THE_COMPANY = re.compile(
-    r"Person|Product|WebSite|WebPage|Article|Posting|Event|Image|Breadcrumb|ListItem|Offer|Review|Rating|Video|Question|Answer|Action|Place$|Recipe|Course|Service$|Brand|FAQ|CollectionPage"
+    r"Person|Product|WebSite|WebPage|Article|Posting|Event$|Image|Breadcrumb|ListItem|Offer|Review|Rating|Video|Question|Answer|Action|Place$|Recipe|Course|(?<!Professional)(?<!Legal)(?<!Financial)(?<!Emergency)Service$|"
+    r"Brand|FAQ|CollectionPage"
 )
 _ITS_PARTS = ("publisher", "about", "mainEntity", "provider", "@graph", "worksFor", "")
 _NETWORKS = {
@@ -114,6 +133,73 @@ _NOBODYS = frozenset(
 )
 
 
+#: Under these addresses many live side by side, and none of them is the house itself.
+_SHARED = re.compile(
+    r"(?:^|\.)(?:wordpress\.com|blogspot\.[a-z.]{2,6}|wixsite\.com|weebly\.com|squarespace\.com|github\.io|gitlab\.io|netlify\.app|vercel\.app|pages\.dev|web\.app|firebaseapp\.com|herokuapp\.com|webflow\.io|"
+    r"business\.site|godaddysites\.com|jimdo(?:free|site)?\.com|webnode\.[a-z.]{2,6}|site123\.me|strikingly\.com|carrd\.co|tumblr\.com|medium\.com|substack\.com|notion\.site|ueniweb\.com|vetstreet\.com|"
+    r"ucoz\.[a-z.]{2,6}|narod\.ru|tilda\.ws|over-blog\.com|canalblog\.com|free\.fr|altervista\.org|webador\.[a-z.]{2,6}|bandcamp\.com|etsy\.com|ecwid\.com|square\.site|mozello\.[a-z.]{2,6}|e-monsite\.com|"
+    r"framer\.(?:website|ai|app)|lovable\.app|linktr\.ee|behance\.net|gumroad\.com)$"
+)
+_ANY_PART = frozenset(
+    [
+        "shop",
+        "store",
+        "app",
+        "online",
+        "web",
+        "en",
+        "de",
+        "fr",
+        "es",
+        "it",
+        "nl",
+        "pl",
+        "my",
+        "portal",
+        "m",
+        "blog",
+        "new",
+        "home",
+        "site",
+        "go",
+        "get",
+    ]
+)
+
+
+def home_of(website: str) -> str:
+    """`en.acme.co.uk` -> `acme.co.uk`; but `acme.wordpress.com` and a part of a bigger house, `clinic.town.pl`, stay what they are."""
+    name = website.lower().removeprefix("www.")
+    whole = registrable(name)
+    first = name.partition(".")[0]
+    return name if _SHARED.search(name) or (name != whole and first not in _ANY_PART and len(first) > 2) else whole
+
+
+def same_house(address: str, website: str) -> bool:
+    """Is this address (a page, or the end of a mailbox) one of the website's own?"""
+    name, home = (host(address) if "//" in address else address.lower()).removeprefix("www."), home_of(website)
+    return name == home or name.endswith(f".{home}")
+
+
+def label_of(website: str) -> str:
+    """The word by which a website is called: `www.acme.co.uk` -> `acme`, `müller-bau.de` -> `müller-bau`."""
+    label = home_of(website).partition(".")[0]
+    try:
+        return label.encode("ascii").decode("idna") if label.startswith("xn--") else label
+    except UnicodeError:
+        return label
+
+
+def _alike_houses(one: str, other: str) -> int:
+    """2 for one name under two endings or in two spellings (`müller-bau.de`, `mueller-bau.com`), 1 when one name holds the other (`acme-group.com`, `acme.com`): that may be a daughter."""
+    first, second = (
+        {words.flat(label), words.flat(label.translate(TWO_LETTERS))} for label in (label_of(one), label_of(other))
+    )
+    if first & second:
+        return 2
+    return int(any(len(a) > 2 and len(b) > 2 and (a in b or b in a) for a in first for b in second))
+
+
 class Passage(NamedTuple):
     """Some lines of one page. `kind` is home, law, about, contact, order, terms, data (what the page says for programs), register or search."""
 
@@ -121,6 +207,11 @@ class Passage(NamedTuple):
     kind: str
     text: str
     theirs: bool = True  # of the company's own website or an official register, or a page that names the website
+
+    @property
+    def first_hand(self) -> bool:
+        """The company's own page, and opened by us today. What a search has kept of it may be years old."""
+        return self.theirs and self.kind not in ("search", "branch")
 
 
 class Read(NamedTuple):
@@ -140,7 +231,13 @@ class Own:
     links: dict[str, str] = field(default_factory=dict)
     why: str = ""
     moved: bool = False  # the address leads to a website that does not name it
-    useless: bool = False  # its pages are a template, or somebody else's: a search must not bring them back
+    gone: bool = (
+        False  # something else stands there now: what others tell of this address is told of whoever had it before
+    )
+    unclear: bool = (
+        False  # it looks empty, and does not say whose it is: of what a search finds only its own pages count
+    )
+    useless: bool = False  # its pages are a template: a search must not bring them back
 
     @property
     def called(self) -> str:
@@ -151,23 +248,30 @@ class Own:
 def read(website: str, reader: Memory, pool: ThreadPoolExecutor) -> Own:
     """The front page and the few others that say most about the company."""
     own, began = Own(website), time.monotonic()
+    if SHUT.search(website):
+        own.why = "the website could not be read: it is one of those whose terms forbid programs, so we do not open it"
+        return own
     front = _wait(pool.submit(_front, website, reader), FRONT_SECONDS)
-    if front is None or not front.text:
-        reason = front.reason if front else "too slow"
-        own.why = f"the website could not be read: {REASONS[reason]}" + (
-            f" ({front.note})" if front and front.note else ""
-        )
+    if front is None or not front.text or SHUT.search(host(front.url)):
+        reason = "too slow" if front is None else front.reason or "closed source"
+        note = (
+            front.note if front and front.note and reason != "not a public address" else ""
+        )  # its inner addresses are nobody's business
+        own.why = f"the website could not be read: {REASONS.get(reason, reason)}" + (f" ({note})" if note else "")
         return own
     sheet = lines_of(front.text)
-    own.landed = registrable(front.url)
-    if why := _nobody_there(website, own.landed, front, sheet):
-        own.why = why
+    own.landed = host(front.url)
+    if why := _nobody_there(website, front, sheet):
+        named = words.flat(label_of(website)) in words.flat(" ".join(_first(sheet)))
+        own.why, own.gone = why, why == FOR_SALE or (why == GAMBLING and not named)
         return own
     own.reads.append(Read("home", front.url, sheet))
-    chosen = _choose(front.url, sheet)
-    going = [(kind, pool.submit(_another, url, reader, own.landed)) for kind, url in chosen]
-    ends, seen = began + FRONT_SECONDS + OTHERS_SECONDS, {hash(tuple(sheet.lines))}
-    ends = min(ends, time.monotonic() + OTHERS_SECONDS)
+    home = home_of(website) if same_house(front.url, website) else home_of(own.landed)
+    going = [(kind, pool.submit(_another, url, reader, home)) for kind, url in _choose(front.url, sheet, home)]
+    ends, seen = (
+        min(began + FRONT_SECONDS + OTHERS_SECONDS, time.monotonic() + OTHERS_SECONDS),
+        {hash(tuple(sheet.lines))},
+    )
     for kind, future in going:
         page = _wait(future, ends - time.monotonic())
         if page and page.text:
@@ -176,25 +280,41 @@ def read(website: str, reader: Memory, pool: ThreadPoolExecutor) -> Own:
             if same not in seen and not reading.never_filled_in(its):
                 seen.add(same)
                 own.reads.append(Read(kind, page.url, its))
-    label = words.flat(registrable(website).partition(".")[0])
-    if own.landed != registrable(website) and label not in words.flat(own.landed):
-        own.moved = not any(label in words.flat(" ".join(one.sheet.lines)) for one in own.reads)
     own.passages = passages(own.reads)
+    alike = 2 if same_house(front.url, website) else _alike_houses(website, own.landed)
+    if alike < 2:
+        moved, named = _is_somebody_else(label_of(website), own)
+        own.moved = moved and not alike
+        own.gone = own.moved and len(label_of(website)) > 3  # vw.de leads to volkswagen.de
+        own.passages = [one._replace(theirs=named) for one in own.passages]
     if len({hit[0] for one in own.passages for hit in _FILLER.finditer(one.text)}) >= 2:
         own.why, own.passages, own.useless = "its website is a template that nobody has filled in", [], True
         return own
-    own.links = links(own.reads, registrable(website))
+    own.links = links(own.reads, website)
     return own
+
+
+def _is_somebody_else(label: str, own: Own) -> tuple[bool, bool]:
+    """An address that leads on to another website: is that somebody else, and if not, does it carry the old name as its own? One that only mentions it may be a buyer."""
+    about = own.reads[0].sheet.about
+    signed = [line for one in own.reads for line in _first(one.sheet) if "©" in line or one.kind == "law"]
+    if any(
+        quoted(label, text)
+        for text in (about.get("title", "")[:300], about.get("og:site_name", "")[:300], *signed[:200])
+    ):
+        return False, True
+    return not (len(label) > 3 and any(quoted(label, "\n".join(_first(one.sheet))) for one in own.reads)), False
 
 
 def _front(website: str, reader: Memory) -> Page:
     with one_website():
         page = Site(_start(website), reader).front
+        short = page.text and len(lines_of(page.text).lines) < 25
         onward = (
-            reading._REFRESH.search(page.text[:20_000]) if page.text and len(lines_of(page.text).lines) < 25 else None
+            pages.join(page.url, found[1]) if short and (found := reading._REFRESH.search(page.text[:20_000])) else ""
         )
-        if onward:
-            there = reader.get(pages.join(page.url, onward[1]))
+        if onward and not SHUT.search(host(onward)):
+            there = reader.get(onward)
             page = there if there.text else page
         return page
 
@@ -202,40 +322,59 @@ def _front(website: str, reader: Memory) -> Page:
 def _another(url: str, reader: Memory, home: str) -> Page | None:
     with one_website():
         page = reader.get(url)
-    return page if page.text and registrable(page.url) == home and not pages.asks_for_a_human(page.text) else None
+    return page if page.text and same_house(page.url, home) and not pages.asks_for_a_human(page.text) else None
 
 
-def _nobody_there(website: str, landed: str, front: Page, sheet: Sheet) -> str:
+def _nobody_there(website: str, front: Page, sheet: Sheet) -> str:
     """Why the front page is that of no company, or "" when it may be one."""
-    text = " ".join(sheet.lines)
+    text = " ".join(_first(sheet))
     if pages.asks_for_a_human(front.text):
         return "the website wants to know whether we are a machine, and we are"
+    if len(text) < 1_500 and _FOR_SALE.search(fold(f"{sheet.about.get('title', '')} {text}")):
+        return FOR_SALE
     if len(text) < 1_500 and _EMPTY.search(fold(f"{sheet.about.get('title', '')} {text}")):
-        return "nothing stands on its front page yet, or the address is for sale"
+        return "nothing stands on its front page yet"
     if reading.never_filled_in(sheet):
         return "its front page is a template that nobody has filled in"
-    label = words.flat(registrable(website).partition(".")[0])
-    small = fold(text)
+    label = words.flat(label_of(website))
+    small, title = fold(text), fold(f"{sheet.about.get('title', '')} {sheet.about.get('description', '')}")
+    if len({hit.lower() for hit in _GAMBLING.findall(title)}) >= 2 and label not in words.flat(title):
+        return GAMBLING
     if len({small[hit.start : hit.end] for hit in hits(small, "gambling")}) >= 4 and label not in words.flat(
         sheet.about.get("title", "")
     ):
-        return "a gambling page stands on this address now"
+        return GAMBLING
+    if only_a_script(text):
+        return "only a script builds its pages, and we run no scripts"
     return "" if len(text) >= 60 or sheet.about.get("description") else "its front page says nothing"
 
 
-def _choose(front: str, sheet: Sheet) -> list[tuple[str, str]]:
+def only_a_script(text: str) -> bool:
+    """`You need to enable JavaScript to run this app.`"""
+    return (
+        len(text) < 400
+        and re.search(
+            r"(?:enable|activate|requires?|turn on|without) (?:\w+ )?javascript|javascript (?:is )?(?:required|disabled|to be enabled)",
+            text,
+            re.I,
+        )
+        is not None
+    )
+
+
+def _choose(front: str, sheet: Sheet, home: str) -> list[tuple[str, str]]:
     """The pages to read beside the front page: kind and address."""
     tour, left, chosen = pages.Tour(front, sheet), dict(WANTED), []
     while len(chosen) < MOST_PAGES and (onward := tour.next(least=1)):
         kind, url, _ = onward
-        if left.get(kind, 0) > 0:
+        if left.get(kind, 0) > 0 and same_house(url, home):
             left[kind] -= 1
             chosen.append((kind, url))
     if left["law"] == WANTED["law"]:
-        home, small = registrable(front), []
+        small = []
         for said, href, _ in sheet.links:
             url = pages.join(front, href).split("#")[0]
-            if registrable(url) == home and _SMALL_PRINT.search(fold(f"{said[:60]} {unquote(urlsplit(url).path)}")):
+            if same_house(url, home) and _SMALL_PRINT.search(fold(f"{said[:60]} {unquote(urlsplit(url).path)}")):
                 small.append(
                     (
                         not re.search(r"legal|terms|agb|cg[vu]|condi|regulamin|voorwaarden", fold(f"{said} {url}")),
@@ -276,51 +415,62 @@ def _head(sheet: Sheet) -> str:
 
 
 def _lines(one: Read, seen: set[str]) -> str:
-    """The beginning of a page, and from further down the lines that say when, how many, where and under which number."""
+    """The beginning of a page, and from further down the lines that say when, how many, where and under which number. Lines that stand together stay together."""
     sheet, (begin, below) = one.sheet, _ROOM[one.kind]
-    menu = {
-        at
-        for text, _, at in sheet.links
-        if at < len(sheet.lines) and sheet.lines[at] == text and len(text.split()) <= 5
-    }
+    lines, heads = _first(sheet), {row for row, _ in sheet.heads}
+    menu = {at for text, _, at in sheet.links if at < len(lines) and lines[at] == text and len(text.split()) <= 5}
     chosen: dict[int, str] = {}
-    left, menu_left = begin, 250 if one.kind == "home" else 0
+    says: dict[int, list[str]] = {}
+    left, menu_left, more = begin, 250 if one.kind == "home" else 0, 500 if one.kind in ("contact", "law") else 0
     room = {"founded": below // 3, "people": below // 4, "who": below // 2, "where": below // 2}
-    for at, line in enumerate(sheet.lines[:4_000]):
-        what = _what(line)
-        same = fold(line)
-        if same in seen or (words.NOT_OURS.search(line) and not what):
+    for at, line in enumerate(lines):
+        if fold(line) in seen or (at and line == lines[at - 1]):
+            continue
+        what = says[at] = _what(line)
+        if not what and words.NOT_OURS.search(line):
             continue
         if at in menu and not what:
             if menu_left > 0:
                 menu_left -= len(line)
                 chosen[at] = line
-            continue
-        if what and (some := next((kind for kind in what if room[kind] > 0), "")):
-            text = _around(line, some)
-            room[some] -= len(text)
-            chosen[at] = text
-        elif left > 0 and (len(line.split()) > 2 or at in {row for row, _ in sheet.heads}):
+        elif some := next((kind for kind in what if room[kind] > 0), ""):
+            chosen[at] = _around(line, some)
+            room[some] -= len(chosen[at])
+        elif left > 0 and (len(line.split()) > 2 or at in heads):
             left -= len(line)
             chosen[at] = line[:400]
-        elif at - 1 in chosen and at - 1 not in menu and one.kind in ("contact", "law") and len(line) < 90:
-            chosen[at] = line  # an address is often written over several lines
-    if one.kind in ("contact", "law"):
-        for at in [row for row in chosen if _what(sheet.lines[row])]:
-            for near in range(max(0, at - 3), at):
-                if near not in chosen and len(sheet.lines[near]) < 90 and near not in menu:
-                    chosen[near] = sheet.lines[near]
-    seen.update(fold(sheet.lines[at]) for at in chosen if len(sheet.lines[at]) > 12)
-    texts, before = [], -1
+        elif at - 1 in chosen and at - 1 not in menu and len(line) < 90 and more > 0:
+            more -= len(line)
+            chosen[at] = line
+    above = (
+        3 if one.kind in ("contact", "law") else 2
+    )  # an address is often written over several lines, its postal code in the last
+    for at in [row for row in chosen if "where" in says[row] or (above > 2 and says[row])][:12]:
+        for near in range(max(0, at - above), at):
+            if near not in chosen and near not in menu and len(lines[near]) < 90:
+                chosen[near] = lines[near]
+    seen.update(fold(lines[at]) for at in chosen if len(lines[at]) > 12)
+    text, before = "", -1
     for at in sorted(chosen):
-        texts.append(("... " if before >= 0 and at > before + 1 else "") + chosen[at])
+        text += (" | " if at == before + 1 else "\n") + chosen[at] if text else chosen[at]
         before = at
-    return " | ".join([*texts, *_direct(sheet, seen)])
+    return "\n".join(filter(None, [text, *_direct(sheet, seen)]))
+
+
+def _first(sheet: Sheet) -> list[str]:
+    """The lines of a page, as far as we look at them."""
+    lines, letters = [], 0
+    for line in sheet.lines[:MOST_LINES]:
+        lines.append(line[:LONGEST])
+        letters += len(lines[-1])
+        if letters > MOST_LETTERS:
+            break
+    return lines
 
 
 def _what(line: str) -> list[str]:
     """What a line may prove."""
-    if len(line) < 5 or len(line) > 6_000:
+    if len(line) < 5:
         return []
     return [
         kind
@@ -435,10 +585,12 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else [value]
 
 
-def said(value: Any) -> str:
+def said(value: Any, deep: int = 0) -> str:
     """A value of JSON-LD in one line: a text, a number, an address, a range."""
+    if deep > 4:
+        return ""
     if isinstance(value, list):
-        return "; ".join(dict.fromkeys(filter(None, map(said, value[:4]))))
+        return "; ".join(dict.fromkeys(filter(None, (said(one, deep + 1) for one in value[:4]))))
     if isinstance(value, dict):
         some = (
             "streetAddress",
@@ -451,47 +603,87 @@ def said(value: Any) -> str:
             "minValue",
             "maxValue",
         )
-        return ", ".join(filter(None, (said(value.get(one)) for one in some)))
-    return " ".join(str(value).split()) if isinstance(value, str | int | float) and not isinstance(value, bool) else ""
+        return ", ".join(filter(None, (said(value.get(one), deep + 1) for one in some)))
+    return (
+        " ".join(str(value)[:2_000].split())
+        if isinstance(value, str | int | float) and not isinstance(value, bool)
+        else ""
+    )
 
 
 # Its accounts elsewhere.
 
 
-def links(reads: Iterable[Read], home: str) -> dict[str, str]:
+def links(reads: Iterable[Read], website: str) -> dict[str, str]:
     """Its pages at LinkedIn, X and GitHub, where its own website links them. Of several the one that sounds like the company, else none."""
-    there: dict[str, dict[str, str]] = {name: {} for name in _NETWORKS}
     reads = list(reads)
-    texts = [words.flat(home.partition(".")[0])]
-    if reads:
-        texts += [
-            words.flat(one)
-            for one in (reads[0].sheet.about.get("og:site_name", ""), reads[0].sheet.about.get("title", ""))
-            if one
-        ]
-    for one in reads:
-        same = [said(it) for thing in organisations(one.sheet) for it in _list(thing.get("sameAs"))]
-        for href in [*(urljoin(one.url, link[1]) for link in one.sheet.links if "." in link[1]), *same]:
-            for name, address in _NETWORKS.items():
-                if (found := address.match(href.strip())) and found[1].lower() not in _NOBODYS:
-                    there[name].setdefault(unquote(found[1]).lower().strip("/"), found[0].split("?")[0].rstrip("/"))
+    about = reads[0].sheet.about if reads else {}
+    names = [
+        one
+        for one in (
+            words.flat(text[:200])
+            for text in (label_of(website), about.get("og:site_name", ""), about.get("title", ""))
+        )
+        if one
+    ]
+    seen = _accounts(
+        ((one.kind, pages.join(one.url, link[1])) for one in reads for link in one.sheet.links if "." in link[1]), names
+    )
+    told = (
+        (one.kind, said(it))
+        for one in reads
+        for thing in organisations(one.sheet)
+        for it in _list(thing.get("sameAs"))[:20]
+    )
+    hidden = _accounts(told, names)
+    ours = {
+        name: {who for who in seen[name] if any(_alike(words.flat(who), text) for text in names)} for name in _NETWORKS
+    }
+    if not any(ours[name] and hidden[name].keys() - ours[name] for name in _NETWORKS):  # else it is out of date
+        seen = {name: {**hidden[name], **seen[name]} for name in _NETWORKS}
     chosen = {}
-    for name, accounts in there.items():
-        alike = [who for who in accounts if any(_alike(words.flat(who), text) for text in texts)]
+    for name, accounts in seen.items():
+        alike = [who for who in accounts if any(_alike(words.flat(who), text) for text in names)]
         if alike or (
             len(accounts) == 1 and name == "linkedin"
-        ):  # a page also links the X and GitHub of the people who work there
+        ):  # the X and GitHub may be those of a person or a partner
             chosen[name] = accounts[alike[0] if alike else next(iter(accounts))]
     return chosen
 
 
+def _accounts(links: Iterable[tuple[str, str]], names: Sequence[str]) -> dict[str, dict[str, str]]:
+    """The accounts among these links. What does not sound like the company may be that of a person, a partner or the maker of the template."""
+    there: dict[str, dict[str, str]] = {name: {} for name in _NETWORKS}
+    for kind, href in links:
+        for name, address in _NETWORKS.items():
+            found = address.match(href.strip()[:300])
+            who = unquote(found[1]).strip("/") if found else ""
+            if not found or who.lower() in _NOBODYS:
+                continue
+            if any(_alike(words.flat(who), text) for text in names) or (
+                kind == "home" and name != "github" and not _a_person(who)
+            ):
+                there[name].setdefault(who.lower(), found[0].split("?")[0].rstrip("/"))
+    return there
+
+
 def _alike(account: str, name: str) -> bool:
     """`acme-robotics-inc` and `acmerobotics.com`"""
-    return len(account) > 2 and len(name) > 2 and (account in name or name in account or account[:5] == name[:5])
+    return len(account) > 2 and len(name) > 2 and (account in name or name in account or account[:8] == name[:8])
+
+
+def _a_person(account: str) -> bool:
+    """`AnnLee`, `ann-lee`"""
+    parts = re.findall(r"[A-Z]?[a-z]+|[A-Z]+", account)
+    return len(parts) > 1 and listed_first(parts[0])
 
 
 def _wait(future: Future[Any], seconds: float) -> Any:
+    """What came in time. A page that breaks the reader costs a fact, never the question."""
     try:
         return future.result(timeout=max(0.05, seconds))
     except TooSlow:
+        return None
+    except Exception:
+        _log.exception("a page broke the reader")
         return None

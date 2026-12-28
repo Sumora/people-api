@@ -4,11 +4,12 @@ Advertising and marketing  public relations, search engines, events for brands, 
 Agriculture and forestry  farms, garden plants, fishing, feed
 Architecture and engineering offices  planning, surveying, testing
 Art, music and events  concerts, theatre, museums, weddings, venues
-Associations and charities  foundations, churches, unions, social work
+Associations and charities  foundations, churches, unions, social work, think tanks
 Banking and finance  loans, investment, payment
 Beauty and personal care  hairdressers, cosmetics, spas
 Building and construction  builders, roofers, electricians, plumbers, painters, building materials
 Business consulting  management, export, sales advice
+Business services  translation, call centres, office and secretarial work, inspection, promotional gifts for companies
 Cars and vehicles  dealers, repair, parts, tyres, bicycles
 Chemicals and plastics
 Cleaning and facility services
@@ -21,7 +22,7 @@ Environment and recycling  waste, environmental advice
 Food and drink  makers and importers of food, breweries, wineries
 Furniture and home goods  kitchens, garden furniture, tableware
 Government and public bodies
-Health and medicine  doctors, dentists, clinics, care, vets, medical supplies
+Health and medicine  doctors, dentists, clinics, care homes and supported housing, vets, medical supplies
 Hotels and travel
 Insurance
 Internet and telecoms  hosting, networks, telephone
@@ -29,14 +30,14 @@ IT services  web design, programming to order, installing software of others, su
 Legal services
 Logistics and transport  freight, moving house, ports, parcels
 Machines and equipment  makers and sellers of machines, tools, pumps, elevators
-Media and publishing  newspapers, radio, television, publishers, translation
+Media and publishing  newspapers, radio, television, publishers
 Manufacturing and metalwork  parts made to order, coating, die cutting, machining, shelving
 Mining and raw materials  quarries, stone, sand, timber
-Pharma and biotech
+Pharma and biotech  makers of medicines and those who sell or test for them
 Printing and packaging
 Property  estate agents, land, letting, property management
 Restaurants and catering  bars, cafes, delivery of meals
-Security and defence  guards, alarms, fences, gates
+Security and defence  guards, alarms, fire protection, fences, gates
 Shops and online trade  shops for the public with goods of any kind, such as books, shoes, flowers, toys
 Software  own programs, apps and platforms
 Sports and leisure  gyms, sports clubs, golf, games

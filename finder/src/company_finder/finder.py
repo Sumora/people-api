@@ -8,7 +8,8 @@ The way, each step only when it is needed:
 
     1  its own front page and up to five more: legal page, contact, about, small print; and what they say for programs
     2  one question to the model over the numbered passages, and beside it the official register of its country
-    3  one search, when its website cannot be read, or when what it does, its name or its country is still missing
+    3  one search, when its website cannot be read, or when what it does, its name or its country is still missing;
+       none when something else stands there now: a gambling page, an offer of the address, the website of somebody else
 
 What no page proves is left out."""
 
@@ -22,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from whorunsit.find import NotAWebsite, _speaks_of_one, _start
+from whorunsit.names import clean, is_known
 from whorunsit.removed import registrable
 from whorunsit.words import fold
 
@@ -35,6 +37,7 @@ from . import check, registers, site
 from .check import Fact
 from .question import FOUND, ask
 from .site import Passage
+from .stands import quoted
 
 __all__ = ["Answer", "Finder", "NotAWebsite"]
 _log = logging.getLogger("company_finder")
@@ -45,7 +48,7 @@ MOST_RESULTS, RESULT_LETTERS = 6, 900  # of a search, and of each page it found
 #: They sell such data themselves, put together by programs: no proof of anything.
 _SELLERS = re.compile(
     r"contactout|signalhire|lusha\.|leadiq|datanyze|cience\.|selling\.com|visualvisitor|arounddeal|pitchbook|owler|dnb\.com|cbinsights|tracxn|craft\.co|growjo|adapt\.io|seamless\.ai|"
-    r"theorg\.com|cleverly|lead411|salesintel|uplead|wiza\.|clearbit|sitelike|similarweb|semrush|scamadviser|websiteoutlook|whois|domaintools|pinterest|glassdoor|indeed\.",
+    r"easyleadz|kaspr\.|aeroleads|getprospect|snov\.io|hunter\.io|globaldatabase|stackscan|oppalerts|theorg\.com|cleverly|lead411|salesintel|uplead|wiza\.|clearbit|sitelike|similarweb|semrush|scamadviser|websiteoutlook|whois|domaintools|pinterest|glassdoor|indeed\.",
     re.I,
 )
 _ONE_COUNTRY = re.compile(
@@ -53,9 +56,9 @@ _ONE_COUNTRY = re.compile(
 )  # /sv-se/, /de/de/: of a company that works in many
 #: That a company is gone has to stand there: "Sunday: closed" does not say so.
 _GONE = re.compile(
-    r"(?:permanently|now|has|have|since|definitely) closed|closed (?:down|permanently|for good|its doors)|shut down|out of business|ceased (?:trading|operations|to)|no longer (?:in business|exist|operat|trad)|defunct|"
-    r"dissol(?:ved|ution)|liquidat|liquidazione|likwidacj|bankrup|insolven|konkurs|faillite|fallimento|upadlosc|in administration|scam|fraud|betrug|geloscht|radiee|cessata|deregistered|struck off|wykreslon",
-    re.I,
+    r"\b(?:(?:permanently|now|has|have|since|definitely) closed|closed (?:down|permanently|for good|its doors)|closed ?(?:in )?(?:19|20)\d\d|shut down|out of business|ceased (?:trading|operations|to)|no longer (?:in business|exist\w*|operat\w*|trad\w*)|"
+    r"defunct|dissolved|dissolution|liquidat\w*|liquidazione|likwidacj\w*|bankrupt\w*|insolven\w*|konkurs\w*|faillite|fallimento|upadlosc\w*|in administration|scam\w?|scammers|fraud\w*|betrug\w*|geloscht|radiee|cessata|"
+    r"deregistered|struck off|wykreslon\w*)\b"
 )
 _NO_TEXT = re.compile(r"(?:<[^<>]{0,200}>|[#*\\]|\s)+")  # the marks of a page that a search leaves in
 _ORDER = (
@@ -134,6 +137,9 @@ class Finder:
         except KeyRefused as error:
             error.model_usd = run.model.usd
             raise
+        except Exception:  # a page may always be stranger than we thought: then there is no answer, and nobody keeps it
+            _log.exception("a question broke the finder")
+            return run.say({}, site.Own(name), "", "the finder broke on this one")
         finally:
             run.pool.shutdown(wait=False, cancel_futures=True)
 
@@ -156,18 +162,22 @@ class _Run:
             why = f"the address leads on to {own.landed}, and nothing there names it"
         elif own.passages:
             facts, why = self._from_its_own(own)
-        if self.search and any(one not in facts for one in NEEDED):
+        if self.search and not own.gone and any(one not in facts for one in NEEDED):
             more, closed = self._searched(facts, own, why)
+            town = str(facts["town"].value) if "town" in facts else ""
+            if "address" not in facts and "address" in more and town and not quoted(town, str(more["address"].value)):
+                del more["address"]  # never the street of one place with the town of another
             facts, why = {**more, **facts}, closed or why
-        return self._say(facts, own, why)
+        return self.say(facts, own, why)
 
     def _from_its_own(self, own: site.Own) -> tuple[dict[str, Fact], str]:
         looking = self.pool.submit(registers.look, self.website, own.called, own.reads, self.country)
         said = ask(self.model, self._head(own), own.passages)
-        if said and said["website"] == "empty":
+        if said and said["state"] == "empty":
+            own.unclear = True
             return {}, "its website is empty, for sale or a template that nobody has filled in"
-        if said and said["website"] == "other":
-            own.useless = True
+        if said and said["state"] == "other":
+            own.gone = True
             return {}, "what stands on this address now does not belong to a company of this name"
         facts = check.checked(said or {}, own.passages, self.website)
         if box := check.mailbox(own.passages, self.website, _names(facts)):
@@ -183,7 +193,7 @@ class _Run:
 
     def _head(self, own: site.Own | None = None) -> str:
         lines = [f"The website asked for: {self.website}"]
-        if own and own.landed != registrable(self.website):
+        if own and own.landed and not site.same_house(own.landed, self.website):
             lines.append(f"It leads on to {own.landed}")
         if self.country:
             lines.append(f"Whoever asks says that the company is in: {self.country}")
@@ -192,8 +202,11 @@ class _Run:
     def _searched(self, facts: dict[str, Fact], own: site.Own, why: str) -> tuple[dict[str, Fact], str]:
         """What other pages say, as far as they speak of this very company; or that it is gone."""
         assert self.search
-        known = " ".join(str(facts[one].value) for one in ("name", "town") if one in facts)
-        shown = self._of_it(self.search.find(f"{known} {self.website} company: what it does, address, about"), own)
+        known = [str(facts[one].value) for one in ("name", "town") if one in facts]
+        words = " ".join(
+            one for one in known if not (clean(one) and is_known(one))
+        )  # a firm may be called like its owner, and we never search for people
+        shown = self._of_it(self.search.find(f"{words} {self.website} company: what it does, address, about"), own)
         if not shown:
             return {}, ""
         head = (
@@ -204,7 +217,7 @@ class _Run:
             ask(self.model, f"{head} That website itself could not be used: {why}." if why else head, shown, FOUND)
             or {}
         )
-        if said.get("website") == "closed" and not facts and any(_GONE.search(fold(one.text)) for one in shown):
+        if said.get("state") == "closed" and not facts and any(_GONE.search(fold(one.text)) for one in shown):
             return {}, "other pages say that this company has closed, or that it was a fraud"
         found = check.checked(said, shown, self.website)
         if box := check.mailbox([one for one in shown if one.theirs], self.website, _names(found)):
@@ -213,26 +226,32 @@ class _Run:
 
     def _of_it(self, results: list[Result], own: site.Own) -> list[Passage]:
         """The pages that print the address of the website, its own first: one that has only the name may mean a namesake."""
-        home = registrable(self.website)
+        label = site.label_of(self.website)
+        spelled = {self.website, f"{label}.{self.website.partition('.')[2]}"}
         shown = []
         for one in results:
-            text, theirs = _NO_TEXT.sub(" ", f"{one.title} | {one.text}"), registrable(one.url) == home
+            text, theirs = _NO_TEXT.sub(" ", f"{one.title} | {one.text}"), site.same_house(one.url, self.website)
             if (
                 SHUT.search(host(one.url))
                 or _SELLERS.search(host(one.url))
-                or not (theirs or names_website(self.website, text))
+                or not (theirs or any(names_website(one, text) for one in spelled))
             ):
                 continue
-            if theirs and own.useless:
+            if (own.unclear and not theirs) or (theirs and (own.useless or site.only_a_script(text))):
                 continue
-            kind = (
-                "branch" if theirs and _ONE_COUNTRY.search(one.url) and len(home.rpartition(".")[2]) > 2 else "search"
+            several_countries = theirs and _ONE_COUNTRY.search(one.url) and len(self.website.rpartition(".")[2]) > 2
+            shown.append(
+                Passage(
+                    one.url,
+                    "branch" if several_countries else "search",
+                    _shown(text, self.website),
+                    theirs and not own.moved,
+                )
             )
-            shown.append(Passage(one.url, kind, _shown(text, self.website), theirs and not own.moved))
         return sorted(shown, key=lambda one: not one.theirs)[:MOST_RESULTS]
 
-    def _say(self, facts: dict[str, Fact], own: site.Own, why: str) -> Answer:
-        domains = {registrable(self.website), own.landed or registrable(self.website)}
+    def say(self, facts: dict[str, Fact], own: site.Own, why: str, trouble: str = "") -> Answer:
+        domains = {registrable(self.website), registrable(own.landed or self.website)}
         facts = {
             name: facts[name]
             for name in _ORDER
@@ -251,7 +270,7 @@ class _Run:
             cost_usd=round(spent, 6),
             model_usd=round(self.model.usd, 6),
             seconds=round(time.monotonic() - self.began, 2),
-            trouble="" if facts else self.model.trouble or (self.search.trouble if self.search else ""),
+            trouble="" if facts else trouble or self.model.trouble or (self.search.trouble if self.search else ""),
         )
 
 

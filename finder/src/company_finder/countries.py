@@ -6,7 +6,7 @@ import re
 from functools import lru_cache
 from importlib import resources
 
-from .words import plain
+from .words import plain, several
 
 #: How towns and postal codes are written, where nobody else writes them so.
 _STATES = (
@@ -16,7 +16,9 @@ _STATES = (
     "Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming"
 )
 WRITTEN = {
-    "US": re.compile(rf"\b(?:{_STATES})\.?,?\s*(?:\|\s*)?\d{{5}}(?:-\d{{4}})?\b"),
+    "US": re.compile(
+        rf"[A-Za-z]{{2}}\.?,?\s*(?:\|\s*)?\b(?:{_STATES})\.?,?\s*(?:\|\s*)?\d{{5}}(?:-\d{{4}})?\b(?!-\d|\s+(?!US|United)[A-Z][a-z])"
+    ),
     "CA": re.compile(r"\b[ABCEGHJ-NPRSTVXY]\d[A-Z][ -]?\d[A-Z]\d\b"),
     "GB": re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]?\s\d[ABD-HJLNP-UW-Z]{2}\b"),
     "AU": re.compile(
@@ -47,6 +49,14 @@ _FORMS = {
     "TR": r"a\.ş\.|ltd\. şti\.",
     "ID": r"\bpt\.? [A-Z]",
 }
+
+
+#: Names of countries that are also those of a state or a person: then a town of the country has to stand there too.
+_ALSO = {"GE": ("tbilisi", "batumi", "sakartvelo", "republic of georgia"), "JO": ("amman",)}
+#: Endings that anybody buys, wherever they are.
+_FOR_EVERYBODY = several(
+    "CO ME IO AI TV FM CC WS TO LY GG SH LA SO ST VC AG AM AS BZ NU SC TK ML GA CF GQ IM MU GL LI CM PW MD IS"
+)
 
 
 @lru_cache(maxsize=1)
@@ -92,7 +102,7 @@ def signs(code: str, text: str, website: str) -> set[str]:
     if code not in _table():
         return set()
     calling, names = _table()[code]
-    found = set()
+    found: set[str] = set()
     if _names(code).search(plain(text)) or any(
         re.search(rf"(?<![\w.]){re.escape(one)}(?![\w.])", text) for one in names if len(plain(one)) <= 3
     ):
@@ -107,7 +117,27 @@ def signs(code: str, text: str, website: str) -> set[str]:
         found.add("form")
     if website.rpartition(".")[2].upper() == {"GB": "UK"}.get(code, code):
         found.add("ending")
+    if code in _ALSO and found == {"named"} and not any(town in plain(text) for town in _ALSO[code]):
+        return set()
     return found
+
+
+def by_ending(website: str) -> str:
+    """`acme.pl` -> `PL`; "" for an ending that is sold all over the world, such as .io."""
+    ending = website.rpartition(".")[2].upper()
+    code = {"UK": "GB"}.get(ending, ending)
+    return code if code in _table() and ending not in _FOR_EVERYBODY else ""
+
+
+def is_state(text: str) -> bool:
+    """Ohio, OH, NSW, Ontario"""
+    return (
+        re.fullmatch(
+            rf"(?:{_STATES}|NSW|VIC|QLD|TAS|ACT|ON|BC|QC|AB|MB|SK|NS|NB|SP|RJ|MG|RS|SC|PR|BA)\b.{{0,12}}",
+            " ".join(text.split()),
+        )
+        is not None
+    )
 
 
 def named(text: str) -> set[str]:
