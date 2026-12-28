@@ -73,7 +73,7 @@ export function privacy(c: Ctx): Response {
 ${n.packs.length > 0 && html`<tr><td>What you bought: pack, price, time and the number of the payment. Never your card.</td><td>To add the credit, and for refunds</td><td>Until you delete your account</td></tr>`}
 <tr><td>An answer you asked for with an Idempotency-Key</td><td>To give it to you again</td><td>24 hours</td></tr>
 <tr><td>A sign-in cookie, only this one</td><td>To keep you signed in</td><td>${RULES.sessionDays} days</td></tr>
-<tr><td>Your network address, scrambled anew each day</td><td>To stop people who make many accounts</td><td>About a day</td></tr>
+<tr><td>Your network address, scrambled anew each day</td><td>To stop people who make many accounts, and to count the questions asked without one</td><td>About a day</td></tr>
 </tbody></table></div>
 <p>What is too old is deleted every hour. Our database has a backup, so that an accident does not lose everything: what was deleted is still in there for up to 30 days, and then gone from there too.</p>
 <p>If you bring your own search key, we pass it on for that one question. We neither store it nor write it into a log. There are no advertising and no counting scripts on these pages.</p>

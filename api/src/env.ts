@@ -46,6 +46,13 @@ export interface Env {
   MAIL_FROM: string;
   REMOVE_MAIL: string;
   REPO_URL: string;
+  /** Questions without an account: how many a day from one network, and what all of them may take out of the pool. "0" closes it. */
+  TRIES_PER_DAY: string;
+  TRY_USD_PER_DAY: string;
+  /** Other websites whose pages may ask such a question, with commas between them. */
+  TRY_ORIGINS?: string;
+  /** Send visitors of the front page here instead. Empty: our own front page. */
+  HOME_URL?: string;
 }
 
 /** Everything one request carries around. */

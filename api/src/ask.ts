@@ -88,6 +88,16 @@ const inWords = (q: Question, d: Done): Answer => ({
   seconds: d.seconds,
 });
 
+/** Asks for somebody without an account. Nothing is charged, so nothing is said about money. */
+export async function askAsGuest(c: Ctx, q: Question): Promise<Omit<Answer, "charged_usd" | "credit_left_usd">> {
+  const start = Date.now();
+  const job = answerFor(c, GUEST, q);
+  c.exec.waitUntil(job.then(() => {}, () => {}));
+  const got = await job;
+  const { charged_usd: _, credit_left_usd: __, ...answer } = inWords(q, { ...got, chargeMicro: 0, leftMicro: 0, id: c.id, seconds: Math.round((Date.now() - start) / 100) / 10 });
+  return answer;
+}
+
 /** One question: take the price, look for an answer, keep the price only if something was found. */
 async function run(c: Ctx, accountId: string, q: Question): Promise<Done> {
   const { env } = c;
@@ -155,6 +165,9 @@ async function answerFor(c: Ctx, accountId: string, q: Question): Promise<Got> {
   return { said, cached: false, searches: result.bill.searches };
 }
 
+/** All who ask without an account are one: they share a part of the pool, and the model alone does not read for them. */
+const GUEST = "guest";
+
 // ── Who pays for our web search and our model ────────────────────────────────────────────────────
 
 interface Payer {
@@ -171,6 +184,11 @@ const isMiss = (cost: number | null, found: boolean): boolean => cost !== 0 && !
 
 /** This account's purchases, or the pool that all share, or the pot for our model alone. Never nobody. */
 async function whoPays(env: Env, accountId: string, q: Question): Promise<Payer> {
+  if (accountId === GUEST) {
+    const guests = await fromPool(env, GUEST, q.kind.worstMicro, usdToMicro(env.TRY_USD_PER_DAY, "TRY_USD_PER_DAY"), Number.MAX_SAFE_INTEGER);
+    if (!guests) throw poolEmpty(env, false);
+    return guests;
+  }
   // With a search key of their own only our model is left to pay.
   const worst = q.search ? RULES.modelWorstMicro : q.kind.worstMicro;
   if (await takeFromPurse(env, accountId, worst)) {
@@ -191,11 +209,16 @@ async function whoPays(env: Env, accountId: string, q: Question): Promise<Payer>
  * all, and may take only a part of the pool. Both are taken before the question and given back
  * after, so parallel calls cannot slip through. Null when the pool is empty.
  */
-async function fromPool(env: Env, accountId: string, worst: number): Promise<Payer | null> {
-  const most = whole(env.FREE_MISSES_PER_DAY, "FREE_MISSES_PER_DAY");
+async function fromPool(
+  env: Env,
+  accountId: string,
+  worst: number,
+  mostMicro = usdToMicro(env.ACCOUNT_POOL_USD_PER_DAY, "ACCOUNT_POOL_USD_PER_DAY"),
+  most = whole(env.FREE_MISSES_PER_DAY, "FREE_MISSES_PER_DAY"),
+): Promise<Payer | null> {
   const place = await take(env, `miss:${accountId}`, DAY, most);
   if (!place.ok) throw missesUsedUp(env, most, true);
-  const share = await take(env, `share:${accountId}`, DAY, usdToMicro(env.ACCOUNT_POOL_USD_PER_DAY, "ACCOUNT_POOL_USD_PER_DAY"), worst);
+  const share = await take(env, `share:${accountId}`, DAY, mostMicro, worst);
   if (!share.ok) {
     await giveBack(env, place);
     throw shareUsedUp(env);

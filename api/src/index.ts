@@ -11,6 +11,7 @@ import { llmsTxt, robotsTxt, skillMd } from "./machine";
 import { mcp } from "./mcp";
 import { openapi } from "./openapi";
 import * as pages from "./pages";
+import { mayTry, tryOut } from "./try";
 import { buy, dodoHook, listPurchases } from "./shop";
 
 export { Finder } from "./finder";
@@ -123,7 +124,11 @@ export const ROUTES: Record<string, Route> = {
 
   "POST /mcp": { api: true, always: true, run: mcp },
 
-  "GET /": { api: false, always: true, run: pages.home },
+  // The box on the page: one question without a key.
+  "POST /try": { api: true, run: tryOut },
+  "OPTIONS /try": { api: true, always: true, run: mayTry },
+
+  "GET /": { api: false, always: true, run: (c) => (c.env.HOME_URL ? new Response(null, { status: 302, headers: { location: c.env.HOME_URL } }) : pages.home(c)) },
   "GET /start": { api: false, always: true, run: pages.start },
   "GET /app": { api: false, always: true, run: pages.app },
   "GET /docs": { api: false, always: true, run: pages.docs },

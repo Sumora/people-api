@@ -68,6 +68,13 @@
     "SEARCH_PROVIDERS": "exa,keenable,linkup,tavily",
     "MAIL_FROM": "Sumora Free API <hello@example.com>",
     "REMOVE_MAIL": "support@example.com",
+    // One question without an account, for the box on the page: so many a day from one network,
+    // and all together may take so much out of the pool. TRY_ORIGINS: other websites that may show the box.
+    "TRIES_PER_DAY": "9",
+    "TRY_USD_PER_DAY": "1.50",
+    "TRY_ORIGINS": "",
+    // Where the front page sends people instead of showing itself. Empty: it shows itself.
+    "HOME_URL": "",
     "REPO_URL": "https://github.com/Sumora/people-api"
   }
 }

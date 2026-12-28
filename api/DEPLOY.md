@@ -24,6 +24,8 @@ In `wrangler.prod.jsonc` change:
 | `MODEL_USD_PER_DAY` | what your language model may cost in a day for questions with an own search key, and while the pool is empty |
 | `FREE_MISSES_PER_DAY` | how many questions of one account may find nothing in a day at the cost of that pool |
 | `OWN_KEY_MISSES_PER_DAY` | the same with an own search key, and while the pool is empty |
+| `TRIES_PER_DAY`, `TRY_USD_PER_DAY` | the box on the front page asks without an account: so many a day from one network, and what all of these may take out of the pool. `"0"` closes it |
+| `TRY_ORIGINS`, `HOME_URL` | other websites that may show such a box, and where the front page sends people instead of showing itself. Both may stay empty |
 | `NEW_ACCOUNTS_PER_DAY` | each one may cost you up to the free credit |
 | `CODE_MAILS_PER_DAY` | all sign-up codes together, so that nobody uses up your mail quota. The last third is kept for people who have an account |
 | `REPO_URL` | the link to the source code on the pages |
