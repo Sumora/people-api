@@ -129,6 +129,7 @@ export const ROUTES: Record<string, Route> = {
   "OPTIONS /try": { api: true, always: true, run: mayTry },
 
   "GET /": { api: false, always: true, run: (c) => (c.env.HOME_URL ? new Response(null, { status: 302, headers: { location: c.env.HOME_URL } }) : pages.home(c)) },
+  "GET /benchmark": { api: false, always: true, run: () => new Response(null, { status: 302, headers: { location: "https://trysumora.com/benchmark" } }) },
   "GET /start": { api: false, always: true, run: pages.start },
   "GET /app": { api: false, always: true, run: pages.app },
   "GET /docs": { api: false, always: true, run: pages.docs },
