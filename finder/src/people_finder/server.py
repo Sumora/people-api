@@ -1,0 +1,141 @@
+"""The three questions over HTTP, for the hosted API in ../../../api and for your own.
+
+    POST /find      {"website": "acme.com", "company": "", "country": ""}      who runs it (people_finder)
+    POST /company   {"website": "acme.com", "country": ""}                     what kind of company it is (company_finder)
+    POST /signals   {"website": "acme.com", "days": 7}                         what happened there lately (signal_finder)
+    GET  /healthz
+
+Each also takes "search": {"provider": "linkup", "key": "..."}, a key of the caller's own, and "pool", which says whether the server's own search key
+may be used. "paid": true lets the search named in PEOPLE_FINDER_SPARE take over when the others have no credit left. A key that its search refuses is answered with 400 `search_key_refused`. 502 is the answer when nothing was found because the model or the search was out of order. With INTERNAL_SECRET set, only calls with that
+`X-Internal` header are answered. There are no accounts here and no limits but AT_ONCE: do not put it on the open internet without something in front."""
+
+from __future__ import annotations
+
+import hmac
+import json
+import logging
+import os
+import signal
+import threading
+from collections.abc import Mapping
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+from .finder import NotAWebsite
+from .search import KeyRefused, Search
+
+MOST_BYTES = 10_000
+_log = logging.getLogger("people_finder")
+
+
+#: Which finder answers at which address, and what it may be told beside the website: (kind of value, what stands for it when it is missing).
+ASKED: dict[str, dict[str, tuple[type, Any]]] = {
+    "/find": {"company": (str, ""), "country": (str, "")},
+    "/company": {"country": (str, "")},
+    "/signals": {"days": (int, 7)},
+}
+
+
+def serve(finders: Mapping[str, Any], port: int, host: str | None = None) -> None:
+    """`finders`: address -> finder. Every finder has find(website, ..., search=, use_search=) and answers with as_dict() and trouble."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    server = ThreadingHTTPServer(
+        (host or os.environ.get("HOST", "127.0.0.1"), port),
+        handler(finders, os.environ.get("INTERNAL_SECRET", ""), int(os.environ.get("AT_ONCE", "12"))),
+    )
+    server.daemon_threads = True
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+    _log.info("listening on port %s, answering %s", port, ", ".join(finders))
+    server.serve_forever()
+
+
+def _question(address: str, body: bytes, ours: Search | None = None) -> tuple[str, dict[str, Any]]:
+    """The website, and everything else a finder is told. ValueError says what is wrong with it."""
+    asked = json.loads(body)
+    if not isinstance(asked, dict) or not isinstance(asked.get("website"), str) or not asked["website"]:
+        raise ValueError("website is missing")
+    more: dict[str, Any] = {}
+    for name, (kind, missing) in ASKED[address].items():
+        value = asked.get(name)
+        more[name] = missing if value in (None, "") else value
+        if type(more[name]) is not kind:
+            raise ValueError(f"{name} is not of the right kind")
+    own = asked.get("search")
+    if own is not None and not isinstance(own, dict):
+        raise ValueError("search needs a provider and a key")
+    search = Search(str(own.get("provider", "")), str(own.get("key", "")), strict=True) if own else None
+    if not search and ours and asked.get("paid") is True:
+        search = ours.copy(paid=True)
+    return asked["website"], {**more, "search": search, "use_search": bool(search or asked.get("pool", True))}
+
+
+def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> type[BaseHTTPRequestHandler]:
+    free = threading.BoundedSemaphore(at_once)
+    nothing = {"cost_usd": 0, "model_usd": 0, "searches": 0}  # said with every no, so that whoever asked need not guess
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version, sys_version, protocol_version = "people-finder", "", "HTTP/1.1"
+        timeout = 30
+
+        def do_GET(self) -> None:
+            self._say(200, {"ok": True}) if self.path == "/healthz" else self._say(
+                404, {"error": "not_found", "message": f"POST {', '.join(finders)} or GET /healthz"}
+            )
+
+        def do_POST(self) -> None:
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = -1
+            if not 0 < length <= MOST_BYTES:
+                self.close_connection = True
+                return self._say(
+                    413 if length > 0 else 400,
+                    {"error": "bad_request", "message": "a JSON body of at most 10 KB is needed"},
+                )
+            body = self.rfile.read(length)
+            if secret and not hmac.compare_digest(self.headers.get("X-Internal", "").encode(), secret.encode()):
+                return self._say(403, {"error": "forbidden", "message": "not yours to ask", **nothing})
+            if self.path not in finders:
+                return self._say(404, {"error": "not_found", "message": f"POST {', '.join(finders)}", **nothing})
+            try:
+                website, more = _question(self.path, body, getattr(finders[self.path], "search", None))
+            except ValueError as error:
+                return self._say(400, {"error": "bad_request", "message": str(error)[:200], **nothing})
+            if not free.acquire(timeout=20):
+                return self._say(503, {"error": "busy", "message": "too many questions at once", **nothing})
+            try:
+                answer = finders[self.path].find(website, **more)
+                self._say(502 if answer.trouble else 200, answer.as_dict())  # 502: with the cost, and nothing to keep
+            except NotAWebsite as error:
+                self._say(400, {"error": "not_a_website", "message": str(error), **nothing})
+            except KeyRefused as error:
+                spent = round(error.model_usd, 6)
+                self._say(
+                    400,
+                    {
+                        "error": "search_key_refused",
+                        "message": str(error),
+                        "cost_usd": spent,
+                        "model_usd": spent,
+                        "searches": 0,
+                    },
+                )
+            except Exception as error:
+                _log.error("a question broke the finder: %s", type(error).__name__)
+                self._say(500, {"error": "broken", "message": "the finder broke on this one"})
+            finally:
+                free.release()
+
+        def _say(self, status: int, what: dict[str, Any]) -> None:
+            data = json.dumps(what, ensure_ascii=False).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *_: Any) -> None:
+            """Nothing: neither who asked nor for whom."""
+
+    return Handler

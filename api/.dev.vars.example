@@ -1,0 +1,10 @@
+# Copy to .dev.vars. Local work only.
+HASH_SALT=local-only-salt-please-change-me
+FINDER_SECRET=local-only-secret
+FINDER_URL=http://127.0.0.1:8080
+
+# Leave these out and nothing is for sale. They belong to dev/fake-dodo.mjs.
+DODO_API_KEY=local-only
+DODO_WEBHOOK_KEY=whsec_bG9jYWwtb25seS13ZWJob29rLWtleQ==
+DODO_URL=http://127.0.0.1:8081
+PACKS='[{"id":"10","usd":10,"credit_usd":10,"product":"pdt_local_10"},{"id":"25","usd":25,"credit_usd":26,"product":"pdt_local_25"},{"id":"100","usd":100,"credit_usd":108,"search_share":0.9,"product":"pdt_local_100"}]'

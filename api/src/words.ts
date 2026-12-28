@@ -1,0 +1,154 @@
+import { RULES, cents, usd, usdToMicro, whole, type Env } from "./env";
+import { KINDS, type KindName } from "./kinds";
+import { packs, shopIsOpen } from "./shop";
+
+/** What pages, files for models and the MCP server say about the three questions, so that they all say the same. */
+export const PRODUCT = "Sumora Free API";
+
+export interface Words {
+  api: string;
+  /** For a button. */
+  short: string;
+  tool: string;
+  asks: string;
+  gives: string;
+  /** You pay when ... */
+  paidWhen: string;
+  /** "2 cents for ..." */
+  unit: string;
+  units: string;
+}
+
+export const WORDS: Record<KindName, Words> = {
+  who: {
+    api: "People API",
+    short: "People",
+    tool: "find_person",
+    asks: "Who runs this company?",
+    gives: "The name of the person in charge and their job.",
+    paidWhen: "somebody is named",
+    unit: "a name",
+    units: "names",
+  },
+  company: {
+    api: "Company API",
+    short: "Company",
+    tool: "find_company",
+    asks: "What kind of company is this?",
+    gives: "What it does, whom it sells to, where it is, its size, its founding year, and its general e-mail address and phone number.",
+    paidWhen: "at least one fact is proved, beside the name and the links",
+    unit: "the facts about a company",
+    units: "companies",
+  },
+  signals: {
+    api: "Signals API",
+    short: "Signals",
+    tool: "find_signals",
+    asks: "What happened there lately?",
+    gives: "New jobs, funding, launches, new offices, new leaders and more from the last days, each with its date and why it matters.",
+    paidWhen: "at least one event is proved",
+    unit: "the news of a company",
+    units: "news checks",
+  },
+};
+export const NAMES = Object.keys(WORDS) as KindName[];
+
+/** Said on every page that says what this does not do. */
+export const NETWORKS = "We do not open LinkedIn, Facebook, Instagram, X or Reddit. A web search can show a line from them, and then we link to it.";
+
+const priceOf = (env: Env, name: KindName): number => whole(env[KINDS[name].price], KINDS[name].price);
+const forEach = <T>(make: (name: KindName) => T) => Object.fromEntries(NAMES.map((n) => [n, make(n)])) as Record<KindName, T>;
+
+/** About how many names one account can ask for in a day on free credit. */
+export const freeNames = (env: Env): number => Math.max(1, Math.round(usdToMicro(env.ACCOUNT_POOL_USD_PER_DAY, "ACCOUNT_POOL_USD_PER_DAY") / RULES.usualNameMicro));
+
+/** Numbers come from the vars, so no page can show an old one. */
+export function numbers(env: Env) {
+  const credit = whole(env.CREDIT_MICRO, "CREDIT_MICRO");
+  const howMany = (micro: number, n: KindName) => Math.floor(micro / Math.max(1, priceOf(env, n))).toLocaleString("en-US");
+  const onePrice = NAMES.every((n) => priceOf(env, n) === priceOf(env, "who"));
+  /** What some credit buys: "200 answers", or "50 names or 100 companies" where the prices differ. */
+  const enough = (micro: number) => (onePrice ? `${howMany(micro, "who")} answers` : `${howMany(micro, "who")} names or ${howMany(micro, "company")} companies`);
+  return {
+    price: forEach((n) => cents(priceOf(env, n))),
+    priceUsd: forEach((n) => usd(priceOf(env, n))),
+    ownPrice: cents(whole(env.OWN_KEY_PRICE_MICRO, "OWN_KEY_PRICE_MICRO")),
+    credit: `$${usd(credit)}`,
+    creditUsd: usd(credit),
+    enough: enough(credit),
+    misses: whole(env.FREE_MISSES_PER_DAY, "FREE_MISSES_PER_DAY"),
+    ownMisses: whole(env.OWN_KEY_MISSES_PER_DAY, "OWN_KEY_MISSES_PER_DAY"),
+    freeNames: freeNames(env),
+    /** Empty when nothing is for sale. */
+    packs: (shopIsOpen(env) ? packs(env) : []).map((p) => ({
+      id: p.id,
+      pay: `$${p.usd}`,
+      get: `$${p.credit_usd}`,
+      extra: p.credit_usd > p.usd ? `$${Math.round((p.credit_usd - p.usd) * 100) / 100}` : null,
+      enough: enough(p.credit_usd * 1e6),
+    })),
+  };
+}
+
+// ── One example for each question. Company and people are made up. ───────────────────────────────
+
+const proof = (value: string | number, page: string, sure = "sure") => ({ value, source: `https://acme.com/${page}`, sure });
+const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+
+const SAID: Record<KindName, () => Record<string, unknown>> = {
+  who: () => ({
+    found: true,
+    name: "Ann Lee",
+    job: "Founder & CEO",
+    sure: "sure",
+    source: "https://acme.com/about",
+    sources: [{ url: "https://acme.com/about", title: "About us" }],
+    note: null,
+  }),
+  company: () => ({
+    found: true,
+    facts: {
+      name: proof("Acme", "about"),
+      what: proof("Acme makes booking software for dentists.", ""),
+      customers: proof("Dental practices", "customers"),
+      town: proof("Austin", "contact"),
+      country: proof("US", "contact"),
+      founded: proof(2016, "about"),
+      size: { ...proof("11-50", "about", "likely"), said: "a team of 25" },
+      email: proof("hello@acme.com", "contact"),
+    },
+    links: { linkedin: "https://www.linkedin.com/company/acme-example" },
+  }),
+  signals: () => ({
+    found: true,
+    signals: [
+      {
+        kind: "expansion",
+        what: "Acme opened a second office, in Denver.",
+        why: "A new office needs equipment, services and people.",
+        date: day(2),
+        source: "https://acme.com/news/denver",
+        title: "Hello, Denver",
+        sure: "sure",
+      },
+    ],
+    days: 7,
+    looked_at: ["its news page", "its open jobs", "web search"],
+  }),
+};
+
+export function example(env: Env, name: KindName): Record<string, unknown> {
+  const n = numbers(env);
+  const left = Math.round((n.creditUsd - n.priceUsd[name]) * 1e6) / 1e6;
+  return { ...SAID[name](), why: null, website: "acme.com", charged_usd: n.priceUsd[name], credit_left_usd: left, cached: false, request_id: "req_example", seconds: 6.2 };
+}
+
+/** JSON for people: what fits into one line stays in one line. */
+export function readable(v: unknown, indent = ""): string {
+  const flat = JSON.stringify(v, null, 1)?.replace(/\n\s*/g, " ") ?? "null";
+  if (typeof v !== "object" || v === null || (indent && flat.length + indent.length < 92)) return flat;
+  const inner = `${indent}  `;
+  const lines = Array.isArray(v) ? v.map((x) => inner + readable(x, inner)) : Object.entries(v).map(([k, x]) => `${inner}${JSON.stringify(k)}: ${readable(x, inner)}`);
+  const [open, close] = Array.isArray(v) ? "[]" : "{}";
+  return `${open}\n${lines.join(",\n")}\n${indent}${close}`;
+}

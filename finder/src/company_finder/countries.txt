@@ -1,0 +1,171 @@
+# Code, calling code (- where several countries share it), and the names by which pages call the country: English first, then its own, then those of others.
+AD 376 Andorra
+AE 971 United Arab Emirates, UAE, U.A.E., Emirates, Emirati Arabi Uniti, Vereinigte Arabische Emirate, Émirats arabes unis, Emiratos Árabes Unidos, الإمارات, Dubai, Abu Dhabi, Sharjah
+AF 93 Afghanistan
+AL 355 Albania, Shqipëria, Albanien, Albanie
+AM 374 Armenia, Armenien, Հայաստան
+AO 244 Angola
+AR 54 Argentina, Argentinien, Argentine
+AT 43 Austria, Österreich, Oesterreich, Autriche, Rakousko, Ausztria, Oostenrijk, Østrig, Avstrija
+AU 61 Australia, Australien, Australie
+AZ 994 Azerbaijan, Azərbaycan, Aserbaidschan
+BA 387 Bosnia and Herzegovina, Bosna i Hercegovina, Bosnia & Herzegovina, BiH, Bosnien
+BB - Barbados
+BD 880 Bangladesh, বাংলাদেশ
+BE 32 Belgium, België, Belgique, Belgien, Belgio, Bélgica, Belgia, Belgie
+BF 226 Burkina Faso
+BG 359 Bulgaria, България, Bulgarien, Bulgarie, Bugarska, Bułgaria
+BH 973 Bahrain, البحرين
+BI 257 Burundi
+BJ 229 Benin, Bénin
+BN 673 Brunei
+BO 591 Bolivia
+BR 55 Brazil, Brasil, Brasilien, Brésil, Brasile
+BS - Bahamas
+BW 267 Botswana
+BY 375 Belarus, Беларусь, Weißrussland
+BZ 501 Belize
+CA - Canada, Kanada, Ontario, Québec, Quebec, British Columbia, Alberta, Manitoba, Saskatchewan, Nova Scotia, New Brunswick
+CD 243 Democratic Republic of the Congo, RDC, DR Congo
+CH 41 Switzerland, Schweiz, Suisse, Svizzera, Suiza, Suíça, Szwajcaria, Zwitserland, Švýcarsko, Schweitz, Svájc
+CI 225 Ivory Coast, Côte d'Ivoire, Cote d'Ivoire
+CL 56 Chile
+CM 237 Cameroon, Cameroun
+CN 86 China, P.R. China, PR China, PRC, 中国, Chine, Kina, Chiny
+CO 57 Colombia, Kolumbien, Colombie
+CR 506 Costa Rica
+CU 53 Cuba
+CV 238 Cape Verde, Cabo Verde
+CY 357 Cyprus, Κύπρος, Zypern, Chypre
+CZ 420 Czech Republic, Czechia, Česká republika, Česko, Czech, Tschechien, Tschechische Republik, République tchèque, Repubblica Ceca, Czechy
+DE 49 Germany, Deutschland, Allemagne, Alemania, Germania, Alemanha, Niemcy, Duitsland, Tyskland, Německo, Nemčija, Njemačka, Németország, Saksa, Германия
+DK 45 Denmark, Danmark, Dänemark, Danemark, Dinamarca, Danimarca, Dania, Denemarken
+DO - Dominican Republic, República Dominicana
+DZ 213 Algeria, Algérie, الجزائر, Algerien
+EC 593 Ecuador
+EE 372 Estonia, Eesti, Estland, Estonie
+EG 20 Egypt, مصر, Ägypten, Égypte, Egipto
+ES 34 Spain, España, Spanien, Espagne, Spagna, Espanha, Hiszpania, Spanje, Španělsko, Španija
+ET 251 Ethiopia, Äthiopien
+FI 358 Finland, Suomi, Finnland, Finlande, Finlandia
+FJ 679 Fiji
+FO 298 Faroe Islands, Føroyar
+FR 33 France, Frankreich, Francia, França, Francja, Frankrijk, Frankrig, Francie, Francuska, Franciaország, Франция
+GA 241 Gabon
+GB 44 United Kingdom, UK, U.K., Great Britain, England, Scotland, Wales, Northern Ireland, Vereinigtes Königreich, Großbritannien, Royaume-Uni, Reino Unido, Regno Unito, Wielka Brytania, Verenigd Koninkrijk, Storbritannien
+GE 995 Georgia, საქართველო
+GH 233 Ghana
+GI 350 Gibraltar
+GL 299 Greenland, Grønland
+GM 220 Gambia
+GN 224 Guinea, Guinée
+GR 30 Greece, Ελλάδα, Griechenland, Grèce, Grecia, Grecja, Griekenland, Hellas
+GT 502 Guatemala
+GY 592 Guyana
+HK 852 Hong Kong, 香港, Hongkong
+HN 504 Honduras
+HR 385 Croatia, Hrvatska, Kroatien, Croatie, Croazia, Chorwacja, Kroatië, Horvátország, Croacia
+HT 509 Haiti, Haïti
+HU 36 Hungary, Magyarország, Ungarn, Hongrie, Ungheria, Węgry, Hongarije, Maďarsko, Mađarska, Hungría
+ID 62 Indonesia, Indonesien, Indonésie
+IE 353 Ireland, Éire, Republic of Ireland, Irland, Irlande, Irlanda, Ierland
+IL 972 Israel, ישראל
+IN 91 India, भारत, Bharat, Indien, Inde
+IQ 964 Iraq, العراق
+IR 98 Iran, ایران
+IS 354 Iceland, Ísland, Island
+IT 39 Italy, Italia, Italien, Italie, Itália, Włochy, Olaszország, Itálie, Italija, Италия
+JM - Jamaica
+JO 962 Jordan, الأردن
+JP 81 Japan, 日本, Japon, Giappone, Japón
+KE 254 Kenya
+KG 996 Kyrgyzstan
+KH 855 Cambodia
+KR 82 South Korea, Korea, Republic of Korea, 대한민국, 한국, Südkorea
+KW 965 Kuwait, الكويت
+KY - Cayman Islands
+KZ - Kazakhstan, Казахстан, Қазақстан
+LA 856 Laos
+LB 961 Lebanon, لبنان, Liban
+LI 423 Liechtenstein
+LK 94 Sri Lanka
+LT 370 Lithuania, Lietuva, Litauen, Lituanie, Lituania, Litwa, Litouwen
+LU 352 Luxembourg, Luxemburg, Lëtzebuerg, Lussemburgo
+LV 371 Latvia, Latvija, Lettland, Lettonie, Lettonia, Łotwa, Letland
+LY 218 Libya, ليبيا
+MA 212 Morocco, Maroc, المغرب, Marokko, Marruecos
+MC 377 Monaco
+MD 373 Moldova, Republica Moldova, Moldawien
+ME 382 Montenegro, Crna Gora
+MG 261 Madagascar, Madagaskar
+MK 389 North Macedonia, Macedonia, Македонија, Mazedonien
+ML 223 Mali
+MM 95 Myanmar
+MN 976 Mongolia
+MO 853 Macau, Macao
+MT 356 Malta
+MU 230 Mauritius, Maurice
+MV 960 Maldives
+MW 265 Malawi
+MX 52 Mexico, México, Mexiko, Mexique
+MY 60 Malaysia
+MZ 258 Mozambique, Moçambique
+NA 264 Namibia
+NC 687 New Caledonia, Nouvelle-Calédonie
+NE 227 Niger
+NG 234 Nigeria
+NI 505 Nicaragua
+NL 31 Netherlands, The Netherlands, Nederland, Holland, Niederlande, Pays-Bas, Paesi Bassi, Países Bajos, Holandia, Hollandia, Nizozemsko, Nizozemska, Países Baixos
+NO 47 Norway, Norge, Norwegen, Norvège, Norvegia, Norwegia, Noorwegen, Noruega
+NP 977 Nepal
+NZ 64 New Zealand, Aotearoa, Neuseeland
+OM 968 Oman, عمان
+PA 507 Panama, Panamá
+PE 51 Peru, Perú, Pérou
+PF 689 French Polynesia, Polynésie française, Tahiti
+PG 675 Papua New Guinea
+PH 63 Philippines, Pilipinas, Philippinen
+PK 92 Pakistan
+PL 48 Poland, Polska, Polen, Pologne, Polonia, Polônia, Polsko, Poljska, Lengyelország, Польша, Rzeczpospolita Polska
+PR - Puerto Rico
+PS 970 Palestine, فلسطين
+PT 351 Portugal, Portogallo, Portugalia
+PY 595 Paraguay
+QA 974 Qatar, قطر, Katar
+RE 262 Réunion, La Réunion
+RO 40 Romania, România, Rumänien, Roumanie, Rumunia, Roemenië, Rumania, Rumunjska
+RS 381 Serbia, Srbija, Србија, Serbien, Serbie
+RU - Russia, Россия, Russian Federation, Российская Федерация, Russland, Russie, Rosja, Rusko
+RW 250 Rwanda
+SA 966 Saudi Arabia, Kingdom of Saudi Arabia, KSA, السعودية, المملكة العربية السعودية, Saudi-Arabien, Arabie saoudite
+SD 249 Sudan
+SE 46 Sweden, Sverige, Schweden, Suède, Svezia, Suecia, Szwecja, Zweden, Švédsko
+SG 65 Singapore, Singapur, Singapour
+SI 386 Slovenia, Slovenija, Slowenien, Slovénie, Słowenia
+SK 421 Slovakia, Slovensko, Slovak Republic, Slovenská republika, Slowakei, Slovaquie, Słowacja, Szlovákia
+SN 221 Senegal, Sénégal
+SO 252 Somalia
+SR 597 Suriname
+SV 503 El Salvador
+SY 963 Syria, سوريا
+TG 228 Togo
+TH 66 Thailand, ประเทศไทย, ไทย, Thaïlande
+TJ 992 Tajikistan
+TN 216 Tunisia, Tunisie, تونس, Tunesien
+TR 90 Turkey, Türkiye, Turkiye, Türkei, Turquie, Turchia, Turcja, Turkije
+TT - Trinidad and Tobago, Trinidad & Tobago, Trinidad
+TW 886 Taiwan, 台灣, 臺灣
+TZ 255 Tanzania
+UA 380 Ukraine, Україна, Украина, Ucraina, Ukrajina, Ukraina
+UG 256 Uganda
+US - United States, USA, U.S.A., United States of America, Vereinigte Staaten, États-Unis, Etats-Unis, Estados Unidos, Stati Uniti, Stany Zjednoczone, Verenigde Staten, EE.UU., EEUU
+UY 598 Uruguay
+UZ 998 Uzbekistan, O'zbekiston, Узбекистан
+VA 379 Vatican
+VE 58 Venezuela
+VN 84 Vietnam, Viet Nam, Việt Nam
+XK 383 Kosovo, Kosova
+YE 967 Yemen, اليمن
+ZA 27 South Africa, Suid-Afrika, Südafrika, Afrique du Sud, Sudáfrica
+ZM 260 Zambia
+ZW 263 Zimbabwe

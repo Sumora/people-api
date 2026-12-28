@@ -1,0 +1,151 @@
+# Put it online
+
+You need a Cloudflare account with the Workers Paid plan (containers need it), a [Resend](https://resend.com) account with a verified mail domain, for selling credit a [Dodo Payments](https://dodopayments.com) account, and Docker on the computer you deploy from, because `wrangler deploy` builds the finder's image there. Without Docker you can use an image that is already in a registry, see below.
+
+## 1. Your own config
+
+```sh
+npm ci
+npx wrangler login
+cp wrangler.jsonc wrangler.prod.jsonc      # git-ignored: your ids stay with you
+npx wrangler d1 create sumora-free-api     # prints the database_id
+```
+
+In `wrangler.prod.jsonc` change:
+
+| What | To |
+| - | - |
+| `database_id` | the id that was just printed |
+| `API_ON` | `"off"` for now |
+| `MAIL_FROM` | `"Sumora Free API <hello@your-domain>"`, a domain verified at Resend |
+| `REMOVE_MAIL` | where "leave me out" requests go. Somebody has to read it |
+| `POOL_USD_PER_DAY` | what all free questions together may cost in a day |
+| `ACCOUNT_POOL_USD_PER_DAY` | what one account may take of that in a day: 0.30 is about 100 names |
+| `MODEL_USD_PER_DAY` | what your language model may cost in a day for questions with an own search key, and while the pool is empty |
+| `FREE_MISSES_PER_DAY` | how many questions of one account may find nothing in a day at the cost of that pool |
+| `OWN_KEY_MISSES_PER_DAY` | the same with an own search key, and while the pool is empty |
+| `NEW_ACCOUNTS_PER_DAY` | each one may cost you up to the free credit |
+| `CODE_MAILS_PER_DAY` | all sign-up codes together, so that nobody uses up your mail quota. The last third is kept for people who have an account |
+| `REPO_URL` | the link to the source code on the pages |
+
+And add these lines, so that the API answers at your address only:
+
+```jsonc
+"routes": [{ "pattern": "freeapi.your-domain.com", "custom_domain": true }],
+"workers_dev": false,
+"preview_urls": false,
+```
+
+The Worker is called `sumora-free-api`. Change `name` if you like another one, before the first deploy: the secrets and the container belong to that name.
+
+**The finder's image.** `image` is either a Dockerfile, which needs Docker on this computer, or the address of an image in Cloudflare's registry. To build it on another machine:
+
+```sh
+docker build --platform linux/amd64 -t sumora-free-api-finder:1 ../finder
+npx wrangler containers push sumora-free-api-finder:1        # prints the address
+```
+
+```jsonc
+"image": "registry.cloudflare.com/YOUR_ACCOUNT_ID/sumora-free-api-finder:1",
+```
+
+Take a new tag for each new image. With an address, `wrangler deploy` needs no Docker.
+
+The other vars: `PRICE_WHO_MICRO`, `PRICE_COMPANY_MICRO`, `PRICE_SIGNALS_MICRO`, `OWN_KEY_PRICE_MICRO` and `CREDIT_MICRO` are in millionths of a dollar. `SEARCH_PROVIDERS` lists whose keys callers may bring; do not add `searxng` on a public server. A number with a typing mistake stops the API; it does not make it free.
+
+## 2. Database and first deploy
+
+```sh
+npx wrangler d1 migrations apply DB --remote -c wrangler.prod.jsonc
+npx wrangler deploy -c wrangler.prod.jsonc
+```
+
+## 3. Secrets
+
+```sh
+openssl rand -hex 32 | npx wrangler secret put HASH_SALT -c wrangler.prod.jsonc
+openssl rand -hex 32 | npx wrangler secret put FINDER_SECRET -c wrangler.prod.jsonc
+npx wrangler secret put RESEND_API_KEY -c wrangler.prod.jsonc
+```
+
+**`HASH_SALT` must never change, and you need a safe copy of it.** With another salt everybody who asked to be left out would be named again, and everybody could have the free credit a second time. So make it once, put it into your password store, and then set it from there.
+
+Secrets for the finder begin with `FINDER_ENV_`. The Worker hands them to the container without that beginning. It needs a model and, for the free searches, one web search:
+
+```sh
+npx wrangler secret put FINDER_ENV_GEMINI_API_KEY -c wrangler.prod.jsonc
+# With two search keys: FINDER_ENV_PEOPLE_FINDER_SEARCH names the first, FINDER_ENV_PEOPLE_FINDER_SPARE the one that takes over for bought credit.
+npx wrangler secret put FINDER_ENV_LINKUP_API_KEY -c wrangler.prod.jsonc   # or another one, see ../finder
+```
+
+`HOST` and `INTERNAL_SECRET` are set by the Worker. Do not set `FINDER_URL` online: it is for local work and for a finder that runs somewhere else.
+
+A container that is already running keeps its old secrets until it sleeps (10 minutes without a question) or until the next deploy.
+
+## 4. Sell credit (optional)
+
+Without this step nothing is for sale and the pages do not speak of buying.
+
+1. At [Dodo Payments](https://dodopayments.com) make one product for each pack in `PACKS`: one-time, the same price in USD, tax **not** included. Put the ids (`pdt_...`) into `PACKS`. A pack whose product still says `REPLACE` is not shown.
+2. Developer, Webhooks, Add endpoint: `https://freeapi.your-domain.com/hooks/dodo` with the events `payment.succeeded`, `refund.succeeded` and `dispute.opened`.
+3. Set both secrets. The shop stays closed until both are there:
+
+```sh
+npx wrangler secret put DODO_API_KEY -c wrangler.prod.jsonc
+npx wrangler secret put DODO_WEBHOOK_KEY -c wrangler.prod.jsonc     # the signing secret of the endpoint, whsec_...
+```
+
+Do all of it in Dodo's test mode first (`DODO_URL` is `https://test.dodopayments.com`, with a test key), buy a pack with a test card, and refund it. Then set `DODO_URL` to `https://live.dodopayments.com` with live products, a live key and the live endpoint's secret.
+
+What to know about the numbers:
+
+- `credit_usd` may be higher than `usd`: that is the bonus of the bigger packs.
+- `PAID_SEARCH_SHARE` is your safety: with 0.85, a $10 purchase can never cost you more than $8.50 in searches and model. A pack with a bonus can have its own `search_share`, because its credit buys more searches. If buyers use that up before their credit, the log says so. Then a price is too low for what a search costs you.
+- A refund in the Dodo dashboard takes the credit back by itself, a partial refund the same part of it. When the refund is told in other money than the payment, nothing is taken and the log has a line that begins with `BY HAND`. A dispute takes back what is left, and the account cannot buy again. If you win the dispute, give it again by hand and set the account free, see below.
+
+## 5. Switch on and look
+
+Set `API_ON` to `"on"`, deploy again, then:
+
+```sh
+API=https://freeapi.your-domain.com
+curl -s $API/openapi.json | head -c 100
+curl -s $API/v1/signup -d '{"email": "you@your-domain.com"}'
+curl -s $API/v1/signup/verify -d '{"email": "you@your-domain.com", "code": "THE CODE"}'
+for q in who company signals; do curl -s "$API/v1/$q?website=a-company-you-know.com" -H "Authorization: Bearer THE KEY"; echo; done
+npx wrangler tail -c wrangler.prod.jsonc
+```
+
+The first question after a pause is slower, because the container has to wake up. Send one "leave me out" too, and see that the mail arrives.
+
+## Later
+
+```sh
+RUN="npx wrangler d1 execute DB --remote -c wrangler.prod.jsonc --command"
+
+# What did the free searches cost, day by day?
+# And our model, for questions with an own search key or with an empty pool?
+$RUN "SELECT day, used_micro / 1e6 AS usd, model_micro / 1e6 AS model_usd FROM pool ORDER BY day DESC LIMIT 14"
+
+# Undo a "leave me out" that was a trick. The number stands in the mail.
+$RUN "DELETE FROM left_out WHERE removal_id = 'NUMBER'"
+$RUN "DELETE FROM answers WHERE website = 'acme.com'"
+
+# Give an account credit by hand, here 5 dollars. Run both lines together.
+$RUN "INSERT INTO ledger SELECT 'gift_' || hex(randomblob(8)), id, 'credit', 'settled', 5000000, unixepoch() * 1000 FROM accounts WHERE email_norm = 'ann@example.com'; UPDATE accounts SET balance_micro = balance_micro + 5000000 WHERE email_norm = 'ann@example.com'"
+
+# A dispute is won or settled: this account may buy again.
+$RUN "UPDATE purchases SET disputed = 0 WHERE payment_id = 'pay_...'"
+
+# What was sold?
+$RUN "SELECT state, COUNT(*) AS n, SUM(price_micro) / 1e6 AS usd FROM purchases GROUP BY state"
+
+# Does the money add up? This has to be empty.
+$RUN "SELECT id FROM accounts a WHERE balance_micro <> COALESCE((SELECT SUM(delta_micro) FROM ledger WHERE account_id = a.id), 0)"
+```
+
+- **Stop everything:** `API_ON` to `"off"` and deploy. "Leave me out", signing in to an account that exists, deleting it, and messages about payments keep working.
+- **Go back:** `npx wrangler rollback -c wrangler.prod.jsonc`. The database does not go back with it: a version from before `0002_limits.sql` cannot send codes any more.
+- **New list of throw-away mail domains:** `npm run throwaway`, look at the change, deploy.
+- **Cron:** every 5 minutes stuck reservations are given back; every hour old answers, logs, codes and sessions are deleted. "Leave me out" sends 30 mails a day at most. What is above that comes as one list after midnight UTC.
+- **A new version with a new file in `migrations/`:** apply the migrations first, then deploy at once.

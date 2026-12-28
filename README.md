@@ -1,0 +1,67 @@
+# Sumora Free API
+
+Give it a company's website. It answers three questions, and each answer comes with the page that proves it.
+
+| Question | Ask | You get |
+| - | - | - |
+| **People:** who runs this company? | `GET /v1/who?website=acme.com` | name, job, how sure, the page that says so |
+| **Company:** what is this company? | `GET /v1/company?website=acme.com` | what it does, where it is, size, year, contact; a proof for each fact |
+| **Signals:** what happened there lately? | `GET /v1/signals?website=acme.com&days=7` | hiring, funding, launches and more, with date, proof and why it matters |
+
+Everything is here: the code that finds, the whole service around it (accounts, keys, credit, payments, limits, MCP), the tests, and [the comparison with others](https://github.com/Sumora/whorunsit-benchmark). Only our own secret keys are not. MIT licence: you may run it for others too.
+
+**Use ours:** [freeapi.trysumora.com](https://freeapi.trysumora.com). A key takes a minute, comes with $1 of credit and needs no card. An answer costs half a cent, so that is 200 answers. When nothing is found, you pay nothing.
+
+```sh
+curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorization: Bearer YOUR_KEY"
+```
+
+```json
+{
+  "found": true,
+  "name": "Devansh Ranjan",
+  "job": "Co-Founder and CEO",
+  "sure": "sure",
+  "source": "https://trysumora.com/",
+  "charged_usd": 0.005
+}
+```
+
+**For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. The MCP address is `https://freeapi.trysumora.com/mcp`.
+
+**Run it yourself:** [`finder/`](finder) works alone on your computer, with your own keys. [`api/`](api) is the hosted service around it: accounts, credit, limits, MCP.
+
+## How good is it?
+
+We asked our People question, Treg and Monid about the same 79 companies, drawn by lot, and let readers who did not know whose answer they saw look every name up.
+
+| | right | wrong | undecided | nobody named |
+| - | - | - | - | - |
+| **This finder** | **49** | 12 | 3 | 15 |
+| Treg | 24 | 12 | 5 | 38 |
+| Monid | 17 | 14 | 2 | 46 |
+
+Of the 36 names it called "sure", 32 were right. So: trust "sure", check "likely". (Since then "sure" also needs the company's own page, a register or two websites that agree. In that test it would have turned one right "sure" into "likely", and nothing else.) It was run once, about three hours after the others, after its code was fixed (28 December 2026, UTC). The rules, the companies and the verdicts are in [whorunsit-benchmark](https://github.com/Sumora/whorunsit-benchmark). The test is ours, so read how it was done before you believe it.
+
+An earlier build had already been tried on the same 79 companies and got 52 right.
+
+It is about the People question only. We have not compared the other two with anybody.
+
+**What a right name costs:** with the hits of that test and today's prices about 0.7 cents here, 0.8 at Treg and 2.0 at Monid. One call costs less at Treg, but it names nobody more often. On your own computer you pay your model (about 0.2 cents a company) and your search service, and us nothing.
+
+**What it is not:** the fastest. In that test half of the answers took more than 11 seconds, Treg's 4. The search behind our server can change; the test was run with Linkup.
+
+## What it does not do
+
+- No e-mail addresses or telephone numbers of persons, nothing about a person beyond the job.
+- It does not open LinkedIn, Facebook, Instagram, X or Reddit, or anything behind a log-in. A web search can show a line from them, and then we link to it.
+- It asks `robots.txt` and takes a no for a no.
+- No list of people is kept. A copy of an answer is deleted after 30 days at most.
+
+You run a company and do not want to be named? [Leave me out](https://freeapi.trysumora.com/remove) works at once, without an account.
+
+## Help
+
+Wrong answers are the most useful thing you can send: [open an issue](../../issues/new/choose). How to change the code: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Made by [Sumora](https://trysumora.com). The part that needs no key at all is a package of its own: [whorunsit](https://github.com/Sumora/whorunsit).

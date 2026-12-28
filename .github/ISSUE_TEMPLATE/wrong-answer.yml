@@ -1,0 +1,15 @@
+name: Wrong or missing answer
+description: The finder named the wrong person, or nobody where a public page says who it is
+labels: [answer]
+body:
+  - type: input
+    attributes: { label: Website, placeholder: acme.com }
+    validations: { required: true }
+  - type: input
+    attributes: { label: The public page that says who runs it, placeholder: "https://acme.com/team" }
+    validations: { required: true }
+  - type: dropdown
+    attributes: { label: What did it answer?, options: [A wrong person, Somebody who has left, Nobody, "The right person, but only likely", Something else] }
+    validations: { required: true }
+  - type: markdown
+    attributes: { value: "Please write no e-mail addresses, telephone numbers or private addresses here. To be left out yourself, use https://freeapi.trysumora.com/remove instead of an issue." }

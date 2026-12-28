@@ -1,0 +1,74 @@
+import { DAY, MINUTE, RULES, secret, type Ctx, type Env } from "./env";
+import { salted } from "./crypto";
+import { network, slowDown } from "./http";
+
+export interface Taken {
+  ok: boolean;
+  n: number;
+  /** Seconds until counting starts again. */
+  resetIn: number;
+  bucket: string;
+  period: number;
+}
+
+/** Counts up by one (or by an amount of money), unless that goes over the limit. One statement, so parallel calls cannot slip through. */
+export async function take(env: Env, bucket: string, windowMs: number, limit: number, amount = 1): Promise<Taken> {
+  const now = Date.now();
+  const period = Math.floor(now / windowMs);
+  const end = (period + 1) * windowMs;
+  const resetIn = Math.ceil((end - now) / 1000);
+  if (limit < amount) return { ok: false, n: 0, resetIn, bucket, period };
+  const row = await env.DB.prepare(
+    `INSERT INTO counters (bucket, period, n, expires_at) VALUES (?1, ?2, ?5, ?3)
+     ON CONFLICT (bucket, period) DO UPDATE SET n = n + ?5 WHERE n + ?5 <= ?4 RETURNING n`,
+  )
+    .bind(bucket, period, end, limit, amount)
+    .first<{ n: number }>();
+  return { ok: row !== null, n: row?.n ?? limit, resetIn, bucket, period };
+}
+
+/** Counts down again, in the same period: it did not count after all, or cost less. Below zero it counts up: it cost more. */
+export async function giveBack(env: Env, t: Taken, amount = 1): Promise<void> {
+  await env.DB.prepare("UPDATE counters SET n = MAX(0, n - ?3) WHERE bucket = ?1 AND period = ?2").bind(t.bucket, t.period, amount).run();
+}
+
+/** How far a counter stands, also when it did not count this time. */
+export async function countOf(env: Env, t: Taken): Promise<number> {
+  return (await env.DB.prepare("SELECT n FROM counters WHERE bucket = ?1 AND period = ?2").bind(t.bucket, t.period).first<number>("n")) ?? 0;
+}
+
+/** The bucket of a network address: a hash that changes its salt every day. */
+export async function networkBucket(c: Ctx, use: string, wide = false): Promise<string> {
+  const day = Math.floor(Date.now() / DAY);
+  return `${use}:${await salted(secret(c.env, "HASH_SALT"), `network ${day}`, network(c.req, wide))}`;
+}
+
+/** Everything or nothing: what was taken before one that is full is given back. `full` says which one that was. */
+export async function takeAll(env: Env, wants: { bucket: string; most: number }[], windowMs: number): Promise<{ taken: Taken[]; full: (Taken & { at: number }) | null }> {
+  const taken: Taken[] = [];
+  for (const [at, { bucket, most }] of wants.entries()) {
+    const t = await take(env, bucket, windowMs, most);
+    if (!t.ok) {
+      for (const one of taken) await giveBack(env, one);
+      return { taken: [], full: { ...t, at } };
+    }
+    taken.push(t);
+  }
+  return { taken, full: null };
+}
+
+/** The network a call comes from, and for IPv6 the wide one around it, which may do more. */
+export async function networkWants(c: Ctx, use: string, most: number, mostWide: number): Promise<{ bucket: string; most: number }[]> {
+  const wants = [{ bucket: await networkBucket(c, use), most }];
+  if (network(c.req) !== network(c.req, true)) wants.push({ bucket: await networkBucket(c, use, true), most: mostWide });
+  return wants;
+}
+
+/** 30 questions a minute for each key. Puts the RateLimit headers on the answer. */
+export async function limitAsks(c: Ctx, bucket: string): Promise<void> {
+  const t = await take(c.env, `ask:${bucket}`, MINUTE, RULES.asksPerMinute);
+  c.headers.set("ratelimit-limit", String(RULES.asksPerMinute));
+  c.headers.set("ratelimit-remaining", String(t.ok ? RULES.asksPerMinute - t.n : 0));
+  c.headers.set("ratelimit-reset", String(t.resetIn));
+  if (!t.ok) throw slowDown(`At most ${RULES.asksPerMinute} questions a minute for each key.`, t.resetIn);
+}

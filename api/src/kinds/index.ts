@@ -1,0 +1,9 @@
+import { company } from "./company";
+import type { AnyKind, KindName } from "./kind";
+import { signals } from "./signals";
+import { who } from "./who";
+
+export type { AnyKind, Fields, KindName } from "./kind";
+
+/** The questions this API answers, in the order they are shown. */
+export const KINDS: Record<KindName, AnyKind> = { who, company, signals };

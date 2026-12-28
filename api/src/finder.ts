@@ -1,0 +1,123 @@
+import { Container, getRandom } from "@cloudflare/containers";
+import { RULES, secret, type Env } from "./env";
+import type { Kind } from "./kinds/kind";
+import { object, type Raw } from "./tidy";
+
+/** What the Worker asks the finder: the website, the fields of this kind of question, and who pays for searches. */
+export interface FinderAsk {
+  website: string;
+  search?: { provider: string; key: string };
+  pool: boolean;
+  paid?: boolean;
+  [field: string]: unknown;
+}
+
+/** What a question cost us, in micro-dollars. null = the finder did not say, so it counts as the worst case. */
+export interface Bill {
+  /** Searches and model. */
+  cost: number | null;
+  /** The model alone: with a caller's own search key `cost` also holds searches that they pay themselves. */
+  model: number | null;
+  /** How often the web was searched. */
+  searches: number;
+}
+
+export type FinderResult<A> = { bill: Bill } & (
+  | { kind: "answer"; answer: A }
+  | { kind: "refused"; error: string }
+  /** `busy`: too many questions at once, and this one was not even begun. */
+  | { kind: "trouble"; busy: boolean }
+);
+
+interface Reply {
+  asked: boolean;
+  status: number;
+  text: string;
+}
+
+/** The container with the Python finder. The same class is the Durable Object that looks after it. */
+export class Finder extends Container<Env> {
+  override defaultPort = 8080;
+  override sleepAfter = "10m";
+  override enableInternet = true;
+
+  constructor(ctx: DurableObjectState<{}>, env: Env) {
+    super(ctx, env);
+    // Secrets for the finder are set on the Worker as FINDER_ENV_<NAME> and arrive there as <NAME>.
+    const forFinder: Record<string, string> = { HOST: "0.0.0.0", INTERNAL_SECRET: env.FINDER_SECRET ?? "" };
+    for (const [name, value] of Object.entries(env)) {
+      if (name.startsWith("FINDER_ENV_") && typeof value === "string") forFinder[name.slice("FINDER_ENV_".length)] = value;
+    }
+    this.envVars = forFinder;
+  }
+
+  async ask(path: string, body: string, internal: string): Promise<Reply> {
+    try {
+      await this.startAndWaitForPorts({ ports: 8080, cancellationOptions: { portReadyTimeoutMS: 45_000 } });
+    } catch {
+      return { asked: false, status: 503, text: "" };
+    }
+    const res = await this.containerFetch(`http://finder${path}`, request(body, internal), 8080);
+    return { asked: true, status: res.status, text: await res.text() };
+  }
+}
+
+const request = (body: string, internal: string) => ({
+  method: "POST",
+  headers: { "content-type": "application/json", "x-internal": internal },
+  body,
+});
+
+async function send(env: Env, path: string, body: string): Promise<Reply> {
+  const internal = secret(env, "FINDER_SECRET");
+  if (env.FINDER_URL) {
+    const res = await fetch(new URL(path, env.FINDER_URL), request(body, internal));
+    return { asked: true, status: res.status, text: await res.text() };
+  }
+  if (!env.FINDER) throw new Error("neither FINDER nor FINDER_URL is set");
+  const one = await getRandom(env.FINDER, 2);
+  return one.ask(path, body, internal);
+}
+
+export async function askFinder<A>(env: Env, kind: Kind<A>, ask: FinderAsk): Promise<FinderResult<A>> {
+  let reply: Reply;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    reply = await Promise.race([
+      send(env, kind.path, JSON.stringify(ask)),
+      new Promise<never>((_, no) => {
+        timer = setTimeout(() => no(new Error("too slow")), RULES.finderSeconds * 1000);
+      }),
+    ]);
+  } catch {
+    // Never log the error itself: it could quote the request, and with it a caller's search key.
+    console.error(`finder ${kind.path}: no answer`);
+    return { kind: "trouble", busy: false, bill: { cost: null, model: null, searches: 0 } };
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let body: Raw = {};
+  try {
+    body = object(JSON.parse(reply.text));
+  } catch {}
+  const bill = billOf(body);
+  // It never reached the finder, so it cannot have cost anything.
+  if (!reply.asked) return { kind: "trouble", busy: false, bill: { cost: 0, model: 0, searches: 0 } };
+
+  if (reply.status === 400) return { kind: "refused", error: String(body.error ?? ""), bill: { ...bill, cost: bill.cost ?? 0, model: bill.model ?? 0 } };
+  // 502 = its model or its search was down. That is an outage and no answer, but it can have cost something.
+  const answer = reply.status === 200 ? kind.tidy(body, ask.website) : null;
+  if (answer) return { kind: "answer", answer, bill };
+  console.error(`finder ${kind.path}: trouble, status ${reply.status}`);
+  return { kind: "trouble", busy: body.error === "busy", bill };
+}
+
+/** 403, 404 and "busy" come with a cost of 0: nothing was searched and no model was asked. */
+function billOf(body: Raw): Bill {
+  const cost = costOf(body.cost_usd);
+  const searches = Number.isSafeInteger(body.searches) && Number(body.searches) > 0 ? Number(body.searches) : 0;
+  return { cost, model: costOf(body.model_usd) ?? (cost === 0 ? 0 : null), searches };
+}
+
+const costOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.ceil(v * 1e6) : null);

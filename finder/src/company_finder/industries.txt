@@ -1,0 +1,45 @@
+# The trades a company can be in: one line, one name, and behind two spaces what else belongs there. The model picks one of the names, nothing else.
+Accounting and tax
+Advertising and marketing  public relations, search engines, events for brands, branding
+Agriculture and forestry  farms, garden plants, fishing, feed
+Architecture and engineering offices  planning, surveying, testing
+Art, music and events  concerts, theatre, museums, weddings, venues
+Associations and charities  foundations, churches, unions, social work
+Banking and finance  loans, investment, payment
+Beauty and personal care  hairdressers, cosmetics, spas
+Building and construction  builders, roofers, electricians, plumbers, painters, building materials
+Business consulting  management, export, sales advice
+Cars and vehicles  dealers, repair, parts, tyres, bicycles
+Chemicals and plastics
+Cleaning and facility services
+Clothing and jewellery  fashion, shoes, textiles
+Electronics and hardware  makers and sellers of devices, computers, components
+Design, photo and film
+Education and training  schools, courses, childcare
+Energy and utilities  power, gas, oil, water, solar
+Environment and recycling  waste, environmental advice
+Food and drink  makers and importers of food, breweries, wineries
+Furniture and home goods  kitchens, garden furniture, tableware
+Government and public bodies
+Health and medicine  doctors, dentists, clinics, care, vets, medical supplies
+Hotels and travel
+Insurance
+Internet and telecoms  hosting, networks, telephone
+IT services  web design, programming to order, installing software of others, support
+Legal services
+Logistics and transport  freight, moving house, ports, parcels
+Machines and equipment  makers and sellers of machines, tools, pumps, elevators
+Media and publishing  newspapers, radio, television, publishers, translation
+Manufacturing and metalwork  parts made to order, coating, die cutting, machining, shelving
+Mining and raw materials  quarries, stone, sand, timber
+Pharma and biotech
+Printing and packaging
+Property  estate agents, land, letting, property management
+Restaurants and catering  bars, cafes, delivery of meals
+Security and defence  guards, alarms, fences, gates
+Shops and online trade  shops for the public with goods of any kind, such as books, shoes, flowers, toys
+Software  own programs, apps and platforms
+Sports and leisure  gyms, sports clubs, golf, games
+Staff and recruiting
+Wholesale and trading  import and export of all other kinds
+Other

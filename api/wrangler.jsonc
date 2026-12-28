@@ -1,0 +1,73 @@
+{
+  // Works as it is for local work. For your own server copy this file to wrangler.prod.jsonc
+  // (git-ignored) and fill in the real ids there. See DEPLOY.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sumora-free-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sumora-free-api",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "containers": [
+    {
+      "class_name": "Finder",
+      // A Dockerfile, or the address of an image that is already in the registry.
+      "image": "../finder/Dockerfile",
+      "max_instances": 3,
+      "instance_type": "basic"
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "FINDER", "class_name": "Finder" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Finder"] }],
+  // Every 5 minutes: give back stuck reservations. Every hour: delete what is old.
+  "triggers": { "crons": ["*/5 * * * *", "10 * * * *"] },
+  // Our own lines only. Invocation logs would write down who asked, from which network address.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  // No Docker needed for local work: FINDER_URL in .dev.vars points at dev/fake-finder.mjs.
+  "dev": { "enable_containers": false },
+  "vars": {
+    "API_ON": "on",
+    // In millionths of a dollar: 5000 = half a cent. Paid only when something was found.
+    "PRICE_WHO_MICRO": "5000",
+    "PRICE_COMPANY_MICRO": "5000",
+    "PRICE_SIGNALS_MICRO": "5000",
+    // With an own search key, when it was used. More than what our model costs for a question.
+    "OWN_KEY_PRICE_MICRO": "3000",
+    "CREDIT_MICRO": "1000000",
+    // What all free questions together may cost us in a day, and what one account may take of it.
+    "POOL_USD_PER_DAY": "5.00",
+    "ACCOUNT_POOL_USD_PER_DAY": "0.30",
+    // Our language model, for questions that neither the pool nor bought credit pays: with an own
+    // search key, or when the pool is empty.
+    "MODEL_USD_PER_DAY": "1.00",
+    // Nothing found is free, but one account may find nothing only so often a day: at the cost of the
+    // pool, and at the cost of the model alone.
+    "FREE_MISSES_PER_DAY": "40",
+    "OWN_KEY_MISSES_PER_DAY": "100",
+    "NEW_ACCOUNTS_PER_DAY": "100",
+    "CODE_MAILS_PER_DAY": "300",
+    // Credit packs: what somebody pays and what they get. "product" is a one-time product at Dodo
+    // Payments with the same price. Nothing is for sale until DODO_API_KEY and DODO_WEBHOOK_KEY are set.
+    "PACKS": [
+      { "id": "10", "usd": 10, "credit_usd": 10, "product": "pdt_REPLACE_10" },
+      { "id": "25", "usd": 25, "credit_usd": 26, "product": "pdt_REPLACE_25" },
+      { "id": "100", "usd": 100, "credit_usd": 108, "search_share": 0.9, "product": "pdt_REPLACE_100" }
+    ],
+    // This part of what somebody paid may go into searches for them. The rest pays for fees and servers.
+    // A pack can have its own "search_share": with a bonus on top it needs more, or the searches end before the credit.
+    "PAID_SEARCH_SHARE": "0.85",
+    "DODO_URL": "https://test.dodopayments.com",
+    // Whose search keys callers may bring. Never add "searxng" on a public server: its "key" is an
+    // address, and the finder would open whatever address a stranger sends.
+    "SEARCH_PROVIDERS": "exa,keenable,linkup,tavily",
+    "MAIL_FROM": "Sumora Free API <hello@example.com>",
+    "REMOVE_MAIL": "support@example.com",
+    "REPO_URL": "https://github.com/Sumora/people-api"
+  }
+}

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "people-finder"
+version = "0.1.0"
+description = "Give it a company's website: who runs it, what kind of company it is, and what happened there lately, each with the page that says so."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Sumora" }]
+requires-python = ">=3.11"
+dependencies = ["whorunsit==0.1.1"]
+
+[project.optional-dependencies]
+vertex = ["google-auth>=2.30", "requests>=2.32"]       # Gemini through a Google Cloud service account instead of an API key
+
+[project.scripts]
+people-finder = "people_finder.cli:main"
+company-finder = "company_finder.cli:main"
+signal-finder = "signal_finder.__main__:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/people_finder", "src/company_finder", "src/signal_finder"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]                 # names and jobs in every alphabet are the point here
