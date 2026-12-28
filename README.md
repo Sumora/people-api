@@ -1,5 +1,7 @@
 # Sumora Free API
 
+[![A website is typed on a split-flap board; it answers who runs the company, what it does and what happened there](live.webp)](https://trysumora.com/people-api)
+
 Give it a company's website. It answers three questions, and each answer comes with the page that proves it.
 
 | Question | Ask | You get |
@@ -8,7 +10,7 @@ Give it a company's website. It answers three questions, and each answer comes w
 | **Company:** what is this company? | `GET /v1/company?website=acme.com` | what it does, where it is, size, year, contact; a proof for each fact |
 | **Signals:** what happened there lately? | `GET /v1/signals?website=acme.com&days=7` | hiring, funding, launches and more, with date, proof and why it matters |
 
-Everything is here: the code that finds, the whole service around it (accounts, keys, credit, payments, limits, MCP), the tests, and [the comparison with others](https://github.com/Sumora/whorunsit-benchmark). Only our own secret keys are not. MIT licence: you may run it for others too.
+Everything is here: the code that finds, the whole service around it (accounts, keys, credit, payments, limits, MCP), the tests, and [the comparison with others](https://trysumora.com/benchmark). Only our own secret keys are not. MIT licence: you may run it for others too.
 
 **Use ours:** [freeapi.trysumora.com](https://freeapi.trysumora.com). A key takes a minute, comes with $1 of credit and needs no card. An answer costs half a cent, so that is 200 answers. When nothing is found, you pay nothing.
 

@@ -35,7 +35,7 @@ export async function tryOut(c: Ctx): Promise<Response> {
   // Read before it is counted, so a typing mistake costs no try. No other field and no search key gets through.
   const q = questionOf(c.env, ask as KindName, { website, ...(ask === "signals" && { days: 30 }) }, new Headers());
   const { full } = await takeAll(c.env, await networkWants(c, "try", most, most * 4), DAY);
-  if (full) throw over(c.env, `That were your ${most} questions for today.`);
+  if (full) throw over(c.env, `Those were your ${most} questions for today.`);
   try {
     return json(200, await askAsGuest(c, q));
   } catch (e) {
