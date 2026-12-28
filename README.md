@@ -65,3 +65,5 @@ You run a company and do not want to be named? [Leave me out](https://freeapi.tr
 Wrong answers are the most useful thing you can send: [open an issue](../../issues/new/choose). How to change the code: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Made by [Sumora](https://trysumora.com). The part that needs no key at all is a package of its own: [whorunsit](https://github.com/Sumora/whorunsit).
+
+The name Sumora and its sign are ours and not part of the licence. If you run this for others, put your own in [`api/public/static/logo.png`](api/public/static/logo.png).

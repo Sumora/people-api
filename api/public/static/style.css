@@ -296,5 +296,5 @@ dialog .say { color: var(--bad); }
   .scroll table { min-width: 520px; }
   .pick button { min-height: 44px; padding: 0 6px; }
 }
-@media (max-width: 440px) { .brand { font-size: 21px; } .brand svg { display: none; } .nav { gap: 14px; } }
+@media (max-width: 440px) { .brand { font-size: 21px; } .brand img { width: 24px; height: 24px; } .nav { gap: 14px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

@@ -142,7 +142,7 @@ describe("pages", () => {
     await ask(me.key);
     const r = await call("GET", "/app", { headers: { cookie: me.cookie } });
     expect(r.text).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
-    expect(r.text).not.toContain("<img");
+    expect(r.text).not.toContain("<img src=x");
     expect(r.text).toContain("$0.98");
     expect(r.text).not.toContain("a@example.org");
     expect(r.text).not.toContain(me.key);

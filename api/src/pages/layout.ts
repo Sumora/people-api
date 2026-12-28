@@ -15,7 +15,8 @@ export interface Page {
   status?: number;
 }
 
-const LOGO = html`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#201b15"/><circle cx="12" cy="9" r="3.4" fill="#fff44f"/><path d="M5.6 19c.5-3.6 3-5.3 6.4-5.3s5.9 1.7 6.4 5.3" fill="none" stroke="#fff44f" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+/** Sumora's own sign. It is not under the MIT licence: if you run this for others, put yours here. */
+const LOGO = html`<img src="/static/logo.png" alt="" width="28" height="28">`;
 
 export function page(c: Ctx, p: Page): Response {
   const link = (href: string, text: string) => html`<a href="${href}"${p.here === href ? html` aria-current="page"` : ""}>${text}</a>`;
@@ -28,7 +29,8 @@ export function page(c: Ctx, p: Page): Response {
 ${p.description && html`<meta name="description" content="${p.description}"><meta property="og:title" content="${p.title}"><meta property="og:description" content="${p.description}">`}
 ${p.own ? html`<meta name="robots" content="noindex">` : html`<link rel="canonical" href="${c.url.origin}${c.url.pathname}">`}
 <meta name="theme-color" content="#f0ece3">
-<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/logo.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/touch.png">
 <link rel="preload" href="/static/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/style.css">
 ${(p.scripts ?? []).map((s) => html`<script type="module" src="/static/${s}"></script>`)}
