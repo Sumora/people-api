@@ -70,6 +70,10 @@ export function numbers(env: Env) {
   /** What some credit buys: "200 answers", or "50 names or 100 companies" where the prices differ. */
   const enough = (micro: number) => (onePrice ? `${howMany(micro, "who")} answers` : `${howMany(micro, "who")} names or ${howMany(micro, "company")} companies`);
   return {
+    onePrice,
+    /** What the credit of an account is counted in. */
+    counted: onePrice ? "Answers left" : "Names left",
+    left: (usdLeft: number) => howMany(Math.round(usdLeft * 1e6), "who"),
     price: forEach((n) => cents(priceOf(env, n))),
     priceUsd: forEach((n) => usd(priceOf(env, n))),
     ownPrice: cents(whole(env.OWN_KEY_PRICE_MICRO, "OWN_KEY_PRICE_MICRO")),

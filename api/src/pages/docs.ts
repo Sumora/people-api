@@ -1,13 +1,17 @@
-import { RULES, providers, type Ctx } from "../env";
+import { RULES, type Ctx } from "../env";
 import { html, type Html } from "../html";
 import type { KindName } from "../kinds";
 import { SIZES, type FactName } from "../kinds/company";
 import { DAYS, MOST_SIGNALS, SIGNAL_KINDS } from "../kinds/signals";
-import { NAMES, NETWORKS, PRODUCT, WORDS, example, numbers, readable } from "../words";
-import { forAgent, page, terminal, ways } from "./layout";
+import { NAMES, NETWORKS, PRODUCT, WORDS, numbers, readable } from "../words";
+import { forAgent, ownSearch, page, terminal, wall, ways } from "./layout";
+import { real } from "./real";
 
 type Row = [string, string];
 const rows = (all: Row[]): Html => html`<dl class="fields">${all.map(([k, v]) => html`<div><dt><code>${k}</code></dt><dd>${v}</dd></div>`)}</dl>`;
+
+/** JSON with its field names in another colour. */
+const json = (text: string): Html => html`${text.split(/("[a-z_]+")(?=:)/).map((t, i) => (i % 2 ? html`<i>${t}</i>` : t))}`;
 
 const ASKS: Record<KindName, Row[]> = {
   who: [
@@ -108,14 +112,21 @@ export function docs(c: Ctx): Response {
     here: "/docs",
     scripts: ["docs.js"],
     body: html`
-<div class="frame docs">
-<nav class="toc" aria-label="On this page"><ul>
-<li><a href="#ask">Ask</a></li>${NAMES.map((k) => html`<li><a href="#${k}">${WORDS[k].api}</a></li>`)}<li><a href="#answer">In every answer</a></li><li><a href="#key">Get a key</a></li><li><a href="#agents">Agents</a></li><li><a href="#price">Price</a></li><li><a href="#own-search">Own search key</a></li><li><a href="#twice">Asking twice</a></li><li><a href="#limits">Limits</a></li><li><a href="#errors">Errors</a></li><li><a href="#account">Your account</a></li><li><a href="#own">Run it yourself</a></li>
-</ul></nav>
-<article class="prose">
+<section class="night head">
+<div class="wrap two">
+<div>
 <h1>Docs</h1>
 <p class="lede">One key, three questions about a company. Everything stands on this page. For programs there is <a href="/openapi.json">openapi.json</a>, for coding agents <a href="/SKILL.md">SKILL.md</a>.</p>
-
+</div>
+<div class="case">${wall("w-docs", html`${NAMES.map((k) => html`<p data-k="2"><a href="#${k}" aria-label="${WORDS[k].asks} GET /v1/${k}">GET /v1/${k}</a></p><p data-on="wide" data-st="dim"><span>${WORDS[k].asks}</span><span data-end>${n.price[k]}</span></p><p data-on="phone" data-st="dim">${WORDS[k].asks}</p><p data-on="phone" data-st="gold">${n.price[k]}</p>`)}`)}</div>
+</div>
+</section>
+<div class="paper">
+<div class="wrap docs">
+<nav class="toc" aria-label="On this page"><ul>
+<li><a href="#ask">Ask</a></li>${NAMES.map((k) => html`<li><a href="#${k}">${WORDS[k].api}</a></li>`)}<li><a href="#answer">In every answer</a></li><li><a href="#key">Get a key</a></li><li><a href="#agents">Agents and MCP</a></li><li><a href="#price">Price</a></li><li><a href="#own-search">Own search key</a></li><li><a href="#twice">Asking twice</a></li><li><a href="#limits">Limits</a></li><li><a href="#errors">Errors</a></li><li><a href="#account">Your account</a></li><li><a href="#own">Run it yourself</a></li>
+</ul></nav>
+<article class="prose">
 <h2 id="ask">Ask</h2>
 <p>Pick a question, then a language or an agent. Put your key in the place of YOUR_KEY.</p>
 ${ways(o)}
@@ -130,8 +141,8 @@ ${NAMES.map((k) => html`<h2 id="${k}">${WORDS[k].api}</h2>
 <h3>You send</h3>
 ${rows(ASKS[k])}
 <h3>You get</h3>
-${terminal(`An answer of the ${WORDS[k].api}, made up`, readable(example(c.env, k)))}
-<p class="small">An example. Company and people are made up.</p>
+${terminal(`A real answer of the ${WORDS[k].api}`, json(readable(real(c.env, k))))}
+<p class="small">A real answer of 29 December 2026, a little shortened. The price, the credit and the request_id stand in for yours.</p>
 ${SAYS[k]}
 `)}
 <h2 id="answer">In every answer</h2>
@@ -146,7 +157,7 @@ ${terminal("Sign up from a terminal", html`curl ${o}/v1/signup -d '{"email": "yo
 curl ${o}/v1/signup/verify -d '{"email": "you@example.com", "code": "123456"}'`)}
 <p>The code works for ${RULES.codeMinutes} minutes. The key is shown once, because we keep only a scrambled copy. Lost it? Do the same again and you get a new one. The old one keeps working until you delete it.</p>
 
-<h2 id="agents">Agents</h2>
+<h2 id="agents">Agents and MCP</h2>
 <p>Paste this into Claude Code, Codex, Cursor or any other agent:</p>
 ${forAgent(o)}
 <p>Or add the MCP server yourself. It stands at <code>${o}/mcp</code>, takes the same key and costs the same. The lines for Claude Code, Codex and Cursor are <a href="#ask">further up</a>. It has three tools:</p>
@@ -165,11 +176,8 @@ ${n.packs.length > 0 && html`<p>After that you buy credit when you need it, <a h
 <h2 id="own-search">Your own search key</h2>
 <p>With a key of your own for a web search an answer costs ${n.ownPrice}, and you do not depend on the pot for free searches. The search service charges you for the searches. If the company's own website was enough and your key was not used, the answer costs the usual price.</p>
 <p>We use the key for this one question. We do not store it, do not log it, and give the answer to nobody else. If the service does not accept it, you get <code>search_key_refused</code> and pay nothing.</p>
-${terminal("Ask with your own search key", html`curl "${o}/v1/who?website=acme.com" \\
-  -H "Authorization: Bearer YOUR_KEY" \\
-  -H "X-Search-Provider: ${providers(c.env)[0] ?? ""}" \\
-  -H "X-Search-Key: YOUR_SEARCH_KEY"`)}
-<p>Works with: ${providers(c.env).map((p, i) => html`${i > 0 && ", "}<code>${p}</code>`)}.</p>
+${ownSearch(c)}
+<p>The first header takes the name of the search service in small letters. If yours is not among those that work, the error lists them.</p>
 
 <h2 id="twice">Asking twice without paying twice</h2>
 <p>Send an <code>Idempotency-Key</code> with any text you like. The same key and question give the same answer for 24 hours and cost once, also when your connection broke in between. Errors are not kept, so you can try again.</p>
@@ -197,6 +205,7 @@ ${terminal("An error", html`{ "error": "slow_down", "message": "At most 30 quest
 <h2 id="own">Run it yourself</h2>
 <p>Everything is <a href="${c.env.REPO_URL}">on GitHub</a> under the MIT licence: the finder in Python, which also works alone on your computer, and this API for Cloudflare.</p>
 </article>
+</div>
 </div>`,
   });
 }

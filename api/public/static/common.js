@@ -84,7 +84,7 @@ for (const ways of document.querySelectorAll("[data-ways]")) {
     for (const b of questions.children) b.setAttribute("aria-pressed", String(b === picked));
     for (const spot of ways.querySelectorAll("[data-question]")) spot.textContent = picked.dataset.ask;
   });
-  questions.before(row);
+  ways.prepend(row);
   ways.classList.add("is-ready");
   show(all[0]);
 }

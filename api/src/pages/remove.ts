@@ -16,7 +16,7 @@ function form(c: Ctx, typed: Typed, trouble: string | null, status = 200): Respo
     status,
     own: status !== 200,
     body: html`
-<section class="frame narrow">
+<section class="sheet">
 <h1>Leave me out</h1>
 <p class="lede">You do not want to be named here? Fill this in and it works at once. You need no account, no proof and no reason.</p>
 ${trouble && html`<p class="box bad" role="alert">${trouble}</p>`}
@@ -29,10 +29,10 @@ ${trouble && html`<p class="box bad" role="alert">${trouble}</p>`}
 <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" value="${v("email")}">
 <label for="note">Anything we should know? <span>(you can leave this empty)</span></label>
 <textarea id="note" name="note" rows="3" maxlength="1000">${v("note")}</textarea>
-<button class="btn" type="submit">Leave me out</button>
+<button class="btn ink" type="submit">Leave me out</button>
 </form>
 <h2>What happens</h2>
-<ul class="plain">
+<ul>
 <li>From this moment our answers for this website no longer name you, whether somebody asks for people, facts or news. Copies we kept are deleted.</li>
 <li>We do not keep your name for this, only a scrambled fingerprint of it that we can compare with.</li>
 <li>Your message comes to us by mail. A person reads it, to see that nobody plays tricks.</li>
@@ -54,7 +54,7 @@ export async function removeSent(c: Ctx): Promise<Response> {
     return page(c, {
       title: "You are left out | Sumora Free API",
       own: true,
-      body: html`<section class="frame narrow"><h1>Done, you are left out</h1><p class="lede">From now on our answers for ${website} do not name you.</p><p>If you see your name there anyway, write to <a href="mailto:support@trysumora.com">support@trysumora.com</a>. We take it out by hand.</p></section>`,
+      body: html`<section class="sheet"><h1>Done, you are left out</h1><p class="lede">From now on our answers for ${website} do not name you.</p><p>If you see your name there anyway, write to <a href="mailto:support@trysumora.com">support@trysumora.com</a>. We take it out by hand.</p></section>`,
     });
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;

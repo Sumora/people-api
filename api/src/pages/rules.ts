@@ -12,7 +12,7 @@ export function terms(c: Ctx): Response {
     title: "Terms | Sumora Free API",
     description: "The rules for using Sumora Free API, in plain words.",
     here: "/terms",
-    body: html`<article class="frame narrow prose">
+    body: html`<article class="sheet prose">
 <h1>Terms</h1>
 <p class="lede">Short and in plain words. By using Sumora Free API you agree to them. Last changed on 29 December 2026.</p>
 <h2>Who we are</h2>${WHO}
@@ -50,7 +50,7 @@ export function privacy(c: Ctx): Response {
     title: "Privacy | Sumora Free API",
     description: "What Sumora Free API reads, what it keeps and for how long, and how to be left out.",
     here: "/privacy",
-    body: html`<article class="frame narrow prose">
+    body: html`<article class="sheet prose">
 <h1>Privacy</h1>
 <p class="lede">What we read, what we keep and for how long. Last changed on 29 December 2026.</p>
 <h2>Who we are</h2>${WHO}

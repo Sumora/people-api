@@ -1,62 +1,17 @@
+import { board, dollars, el } from "./ask.js";
 import { $, api, copy, onSubmit } from "./common.js";
-
-/** <tag class>text</tag>. Text from outside only ever goes in as text. */
-const el = (tag, text, attrs = {}) => {
-  const e = document.createElement(tag);
-  if (text !== null) e.textContent = text;
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  return e;
-};
-const dollars = (n) => `$${n.toFixed(n === 0 || Math.round(n * 1000) % 10 === 0 ? 2 : 3)}`;
+import { LAND, keyFlaps, keyLines } from "./key.js";
+import { words } from "./flaps.js";
 
 async function refresh() {
   const me = await api("GET", "/v1/account");
-  $("left").textContent = $("sure-left").textContent = dollars(me.credit_left_usd);
+  const left = dollars(me.credit_left_usd);
+  $("left").dataset.st = me.credit_left_usd ? "cream" : "bad";
+  words.left(left);
+  words.answers(Math.floor(Math.round(me.credit_left_usd * 1e6) / Math.max(1, Math.round(me.prices_usd.who * 1e6))).toLocaleString("en-US"));
+  $("sure-left").textContent = left;
   $("used").textContent = dollars(me.used_today_usd);
   $("count").textContent = me.questions_today;
-}
-
-// Try it
-const LEFT_OUT = "A person at this company asked not to be shown.";
-const NOTHING = { who: "Nobody could be named", company: "Nothing could be proved", signals: "No news could be proved" };
-const FACTS = {
-  legal_name: "Legal name", what: "What it does", industry: "Industry", customers: "Sells to", size: "Size", founded: "Founded", town: "Town", country: "Country",
-  address: "Address", email: "E-mail", phone: "Phone", register: "Register",
-};
-
-const box = (tag, cls, ...parts) => {
-  const e = el(tag, null, cls ? { class: cls } : {});
-  e.append(...parts.filter(Boolean));
-  return e;
-};
-/** Our API gives out only http(s) addresses, and we look once more. */
-const linkTo = (url, text) => (/^https?:\/\//.test(url) ? el("a", text ?? url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""), { href: url, rel: "noopener noreferrer nofollow", target: "_blank" }) : "");
-const proof = (sure, url) => box("span", "proof", el("b", sure === "sure" ? "Sure" : "Likely", { class: sure }), url && linkTo(url));
-
-const SHOW = {
-  who: (a) => [el("h3", a.name), a.job && el("p", a.job), proof(a.sure, a.source), a.note && el("p", a.note)],
-  company: (a) => {
-    const lines = Object.entries(FACTS).filter(([name]) => a.facts[name]).map(([name, label]) => {
-      const f = a.facts[name];
-      return box("div", "", el("dt", label), box("dd", "", el("p", f.said ? `${f.value} (“${f.said}”)` : String(f.value)), proof(f.sure, f.source)));
-    });
-    const links = Object.entries(a.links).flatMap(([name, url], i) => [i ? ", " : "Profiles: ", linkTo(url, name)]);
-    return [el("h3", a.facts.name?.value ?? a.website), box("dl", "list", ...lines), links.length > 0 && box("p", "", ...links)];
-  },
-  signals: (a) => [
-    el("h3", `${a.signals.length} ${a.signals.length === 1 ? "event" : "events"} in ${a.days === 1 ? "one day" : `${a.days} days`}`),
-    box("ul", "list", ...a.signals.map((s) => {
-      const day = new Date(`${s.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-      return box("li", "", el("p", `${s.kind[0].toUpperCase()}${s.kind.slice(1)}, ${day}`, { class: "when" }), el("p", s.what, { class: "told" }), s.why && el("p", s.why), proof(s.sure, s.source));
-    })),
-  ],
-};
-
-function show(kind, a) {
-  const parts = a.found ? SHOW[kind](a) : [el("h3", NOTHING[kind]), el("p", a.why === "left_out" ? LEFT_OUT : (a.why ?? ""))];
-  if (a.looked_at?.length) parts.push(el("p", `Looked at: ${a.looked_at.join(", ")}.`));
-  parts.push(el("p", `${a.website}, ${a.charged_usd ? `cost ${dollars(a.charged_usd)}` : "free"}, ${a.seconds} seconds${a.cached ? ", from memory" : ""}`, { class: "last" }));
-  $("result").replaceChildren(...parts.filter(Boolean));
 }
 
 const SHORT = { who: "People", company: "Company", signals: "Signals" };
@@ -68,25 +23,9 @@ function addRow(kind, a) {
   $("no-rows").hidden = true;
 }
 
-const picked = () => $("ask").elements.kind.value;
-const showDays = () => ($("days-row").hidden = picked() !== "signals");
-$("ask").addEventListener("change", showDays);
-showDays(); // a browser may remember what was picked before
-
-onSubmit($("ask"), $("ask-say"), $("website"), async () => {
-  const kind = picked();
-  const result = $("result");
-  result.hidden = false;
-  result.replaceChildren(el("p", "Reading. This takes 2 to 30 seconds."));
-  try {
-    const a = await api("POST", `/v1/${kind}`, { website: $("website").value, ...(kind === "signals" && { days: Number($("days").value) }) });
-    show(kind, a);
-    addRow(kind, a);
-    await refresh();
-  } catch (e) {
-    result.hidden = true;
-    throw e;
-  }
+board(async (kind, a) => {
+  addRow(kind, a);
+  await refresh();
 });
 
 // Buy: off to the checkout, and look for the credit when we come back
@@ -126,6 +65,7 @@ const back = new URLSearchParams(location.search).get("bought");
 if (back && $("bought")) lookForCredit(back);
 
 // Keys
+const keyWall = keyFlaps($("new-key"));
 function countKeys() {
   $("no-keys").hidden = $("keys").children.length > 0;
 }
@@ -135,6 +75,7 @@ onSubmit($("make-key"), $("key-say"), $("key-name"), async () => {
   $("key-name").value = "";
   $("key").textContent = k.api_key;
   $("new-key").hidden = false;
+  keyWall.show((g) => keyLines(k.api_key, g), LAND);
   const li = el("li", null, { "data-id": k.id });
   li.append(el("strong", k.name), el("code", `ppl_live_…${k.last4}`), el("span", "just made"), el("button", "Delete", { type: "button", class: "link", "data-delete": "", "aria-label": `Delete the key ${k.name}` }));
   $("keys").append(li);

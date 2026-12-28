@@ -46,7 +46,8 @@ To put it online, see [DEPLOY.md](DEPLOY.md).
 | `src/limits.ts`, `src/http.ts` | Counters, body size, network addresses, errors |
 | `src/mcp.ts` | The MCP server, with and without a handshake |
 | `src/openapi.ts` | The description. A test holds real answers against it |
-| `src/pages/`, `public/static/` | The web pages. No framework, nothing from other servers |
+| `src/pages/`, `public/static/` | The web pages. No framework, no build step, nothing from other servers |
+| `public/static/flaps.js` | The board of flaps: plain HTML in, a wall of flaps on a canvas out. How many flaps it has stands in `style.css` |
 
 ## Rules of this code
 

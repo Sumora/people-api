@@ -102,6 +102,17 @@ describe("pages", () => {
     }
   });
 
+  it("give a picture to whoever shares a public page, and none for the others", async () => {
+    for (const p of PAGES) expect((await call("GET", p)).text, p).toContain(`<meta property="og:image" content="${HOME}/static/share.png">`);
+    expect((await call("GET", "/nothing-here")).text).not.toContain("og:image");
+    expect((await call("GET", "/app", { headers: { cookie: (await joinWeb()).cookie } })).text).not.toContain("og:image");
+  });
+
+  it("hold no key: the board gets it from the script", async () => {
+    const me = await joinWeb();
+    for (const p of ["/start", "/app"]) expect((await call("GET", p, { headers: { cookie: me.cookie } })).text, p).not.toMatch(/ppl_live_[A-Za-z0-9]/);
+  });
+
   it("link only to addresses and places that exist", async () => {
     const all = new Map<string, string>();
     for (const p of PAGES) all.set(p, (await call("GET", p, { env: SHOP })).text);
