@@ -37,6 +37,7 @@ _NAMES = {
     "joulukuuta joulukuu detsember decembris gruodzio aralik desember des декабря декабрь дек грудня декември δεκεμβριου",
 }
 _MONTH = {name: month for month, names in _NAMES.items() for name in names.split()}
+MONTHS = frozenset(_MONTH)
 #: The same word means another month there.
 _ELSEWHERE = {"hr": {"listopada": 10, "listopad": 10}, "ua": {"листопада": 11}}
 #: Where the month is written before the day.

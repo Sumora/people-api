@@ -16,7 +16,7 @@ from whorunsit.web import Page, registrable
 from people_finder.question import fold
 
 from .days import given
-from .passages import TELLS, _value, blocks, kind, things
+from .passages import TELLS, _value, blocks, kind, things, words_only
 
 #: How a page of news is called, the most telling first: what a company announces, what it has built, and what it writes about.
 _NEWS = {
@@ -314,7 +314,7 @@ def _bare(text: str) -> str:
 def _links(its_page: Page, sheet: Sheet, homes: set[str]) -> Iterable[tuple[str, str, str]]:
     """Words, address and path of every link to its own pages."""
     for words, href, _ in sheet.links[:2_000]:
-        words = "" if "<" in words else words
+        words = words_only(words)
         try:
             link = urljoin(its_page.url, href).split("#")[0]
             path = urlsplit(link).path

@@ -22,7 +22,7 @@ from people_finder.site import SHUT
 
 from .days import flat, given, named
 from .own import Its
-from .passages import HN, Passage
+from .passages import HN, LATER_PAGE, Passage, is_recap
 from .question import Known
 
 
@@ -123,7 +123,11 @@ def worth_opening(
         if (one.day and not since <= one.day <= until) or (own and _NOT_TOLD.search(urlsplit(one.url).path)):
             continue
         title, text = flat(one.title), flat(one.text)
-        if not own and (_HARDLY.search(one.title) or is_catalogue(one.url, names)):
+        if (
+            LATER_PAGE.search(one.url)
+            or is_recap(one.title)
+            or (not own and (_HARDLY.search(one.title) or is_catalogue(one.url, names)))
+        ):
             continue
         in_title, in_text = any(name in title for name in folded), any(name in text for name in folded)
         if not own and not in_title and not in_text and its.website not in text:
@@ -145,7 +149,7 @@ def worth_opening(
             >= max(3, len(words) * 0.6)
             for other in best.values()
         )
-        if same < 2:
+        if same < 2 and (not own or sum(registrable(it.url) in its.homes for it in best.values()) < 2):
             best.setdefault(one.url if own else registrable(one.url), one)
     return list(best.values())[:most]
 

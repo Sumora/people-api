@@ -137,8 +137,10 @@ class Finder:
         except KeyRefused as error:
             error.model_usd = run.model.usd
             raise
-        except Exception:  # a page may always be stranger than we thought: then there is no answer, and nobody keeps it
-            _log.exception("a question broke the finder")
+        except (
+            Exception
+        ) as error:  # a page may always be stranger than we thought: then there is no answer, and nobody keeps it
+            _log.error("a question broke the finder: %s", type(error).__name__)
             return run.say({}, site.Own(name), "", "the finder broke on this one")
         finally:
             run.pool.shutdown(wait=False, cancel_futures=True)
