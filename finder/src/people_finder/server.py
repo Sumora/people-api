@@ -4,6 +4,8 @@
     POST /company   {"website": "acme.com", "country": ""}                     what kind of company it is (company_finder)
     POST /signals   {"website": "acme.com", "days": 7}                         what happened there lately (signal_finder)
     POST /buyers    {"website": "acme.com", "days": 14}                        who has a fresh reason to buy from it (buyer_finder)
+    POST /seller    {"website": "acme.com"}                                    only what it sells and to whom, for whoever keeps the pool of events
+    POST /collect   {"do": "search", "turn": 17}                               one piece of work for that pool (buyer_finder/collector.py)
     GET  /healthz
 
 Each also takes "search": {"provider": "linkup", "key": "..."}, a key of the caller's own, and "pool", which says whether the server's own search key
@@ -26,6 +28,7 @@ from .finder import NotAWebsite
 from .search import KeyRefused, Search
 
 MOST_BYTES = 10_000
+MOST_EVENTS_BYTES = 4_000_000  # where events of the pool are handed over
 _log = logging.getLogger("people_finder")
 
 
@@ -34,7 +37,8 @@ ASKED: dict[str, dict[str, tuple[type, Any]]] = {
     "/find": {"company": (str, ""), "country": (str, "")},
     "/company": {"country": (str, "")},
     "/signals": {"days": (int, 7)},
-    "/buyers": {"days": (int, 14)},
+    "/buyers": {"days": (int, 14), "kept": (dict, None), "events": (list, None)},
+    "/seller": {},
 }
 
 
@@ -60,7 +64,7 @@ def _question(address: str, body: bytes, ours: Search | None = None) -> tuple[st
     for name, (kind, missing) in ASKED[address].items():
         value = asked.get(name)
         more[name] = missing if value in (None, "") else value
-        if type(more[name]) is not kind:
+        if type(more[name]) is not kind and more[name] is not missing:
             raise ValueError(f"{name} is not of the right kind")
     own = asked.get("search")
     if own is not None and not isinstance(own, dict):
@@ -89,17 +93,20 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 length = -1
-            if not 0 < length <= MOST_BYTES:
+            most = MOST_EVENTS_BYTES if self.path in ("/buyers", "/collect") else MOST_BYTES
+            if not 0 < length <= most:
                 self.close_connection = True
                 return self._say(
                     413 if length > 0 else 400,
-                    {"error": "bad_request", "message": "a JSON body of at most 10 KB is needed"},
+                    {"error": "bad_request", "message": f"a JSON body of at most {most} bytes is needed"},
                 )
             body = self.rfile.read(length)
             if secret and not hmac.compare_digest(self.headers.get("X-Internal", "").encode(), secret.encode()):
                 return self._say(403, {"error": "forbidden", "message": "not yours to ask", **nothing})
             if self.path not in finders:
                 return self._say(404, {"error": "not_found", "message": f"POST {', '.join(finders)}", **nothing})
+            if self.path == "/collect":
+                return self._collect(body)
             try:
                 website, more = _question(self.path, body, getattr(finders[self.path], "search", None))
             except ValueError as error:
@@ -108,7 +115,8 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
                 return self._say(503, {"error": "busy", "message": "too many questions at once", **nothing})
             try:
                 answer = finders[self.path].find(website, **more)
-                self._say(502 if answer.trouble else 200, answer.as_dict())  # 502: with the cost, and nothing to keep
+                said = answer.as_kept() if hasattr(answer, "as_kept") else answer.as_dict()
+                self._say(502 if answer.trouble else 200, said)  # 502: with the cost, and nothing to keep
             except NotAWebsite as error:
                 self._say(400, {"error": "not_a_website", "message": str(error), **nothing})
             except KeyRefused as error:
@@ -128,6 +136,16 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
                 self._say(500, {"error": "broken", "message": "the finder broke on this one"})
             finally:
                 free.release()
+
+        def _collect(self, body: bytes) -> None:
+            """Not a question of anybody: it waits for no place and takes none."""
+            try:
+                self._say(200, finders["/collect"].work(json.loads(body)))
+            except (ValueError, AttributeError) as error:
+                self._say(400, {"error": "bad_request", "message": str(error)[:200], **nothing})
+            except Exception as error:
+                _log.error("a piece of work broke: %s", type(error).__name__)
+                self._say(500, {"error": "broken", "message": "the collector broke on this one"})
 
         def _say(self, status: int, what: dict[str, Any]) -> None:
             data = json.dumps(what, ensure_ascii=False).encode()

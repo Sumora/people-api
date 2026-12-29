@@ -31,7 +31,7 @@ Nothing found is free, and so is every error. When your own web search key paid 
 ## Good to know
 
 - Signals and buyers take "days", from ${DAYS.least} to ${DAYS.most} (signals ${DAYS.usual}, buyers ${BUYER_DAYS.usual} if you say nothing).
-- For buyers, send the website of the company that SELLS, usually your user's own. It takes about 25 seconds. On free credit it works once or twice a day, because it takes many searches.
+- For buyers, send the website of the company that SELLS, usually your user's own. We choose from events that were collected and checked before you asked, so ask again tomorrow: the pool changes every day.
 - "sure" means nothing spoke against it. "likely" means: look at the source yourself. Answers can be wrong, so always show the source.
 - No private e-mail addresses, no private phone numbers, no lists of people.
 - ${NETWORKS}

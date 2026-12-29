@@ -44,16 +44,25 @@ On 79 companies, with Linkup as the search, it took 2.3 searches and 1.3 cents a
 
 `buyer-finder your-company.com --days 14` is the other way round: you give it your own website.
 
-1. It reads your website: what you sell, to whom, where, and which events make somebody need exactly that within weeks. For a cleaner that is a new office, for a recruiter a new stage of a company.
-2. One web search for each of up to six such events, in these days only, and the free registers of the FDA where they fit your trade.
-3. A model reads the stories. Each company is then examined alone: its page is opened and has to give a day of these days, its own website is looked for and has to name it, and one more search shows whether the same was told before.
-4. The model looks twice more: could this company be your customer, and does the need follow from the event? Then all that are left are compared, and made-up or stretched reasons go.
+The fresh events of a week are the same for every seller. So they are collected and checked once, slowly, and a question only chooses among them:
 
-A wrong company costs you more than a missing one, so it leaves out what it cannot prove. Nobody is a possible answer. It needs a web search that can look for new pages, and it asks it 15 to 40 times for one question: look at the price list of yours first. How often it is right has not been tested in public yet.
+```sh
+export EVENTS_FILE=events.db
+buyer-finder --collect 400          # fills the pool, with at most 400 web searches. Do it every day
+buyer-finder your-company.com
+```
+
+**The pool.** `--collect` asks official registers, which need no search and no key, and then searches the news, one kind of event, trade and country at a time (`plan.py`: add yours). Each story is then checked by itself: is the company's own website found and does it name the company, on which day did it first become public, was the very same told before these days, do a second website or the company itself agree? A page that only collects deals proves nothing. What holds is one row: who, what, where, when, the proof, and what such an event makes a company buy. No names of people. Rows leave after 30 days.
+
+**A question.** It reads your website: what you sell, to whom, where, and after which events somebody needs exactly that. Code picks the events that could fit, a model chooses among them, and looks at each once more: could this company be your customer, and does the need follow from the event? For a rare trade of which the pool knows little it searches a few times itself.
+
+A wrong company costs you more than a missing one, so whatever is in doubt is left out, and nobody is a possible answer. How often it is right has not been tested in public yet.
+
+The registers: [openFDA](https://open.fda.gov), [ClinicalTrials.gov](https://clinicaltrials.gov), [NIH RePORTER](https://reporter.nih.gov) and [USAspending](https://www.usaspending.gov) of the United States; [TED](https://ted.europa.eu), © European Union; and [Find a Tender](https://www.find-tender.service.gov.uk), which contains public sector information licensed under the Open Government Licence v3.0. SEC EDGAR is asked only when `SEC_CONTACT` holds an address at which the SEC can reach you: it wants one in every question.
 
 ## Over HTTP
 
-`people-finder --serve 8080` answers `POST /find`, `/company`, `/signals` and `/buyers`. There are no accounts and no limits, so put something in front before you open it to the internet. `Dockerfile` makes an image of it.
+`people-finder --serve 8080` answers `POST /find`, `/company`, `/signals` and `/buyers`, and `/seller` and `/collect` for whoever keeps a pool of events, as [our API](../api/src/events.ts) does. There are no accounts and no limits, so put something in front before you open it to the internet. `Dockerfile` makes an image of it.
 
 ## Change it
 

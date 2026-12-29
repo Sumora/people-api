@@ -1,4 +1,6 @@
 import { DAY } from "../env";
+import { eventsFor, keepSeller, keepStories, neverNamed, sellerOf } from "../events";
+import { resultOf, sayTo, type Said } from "../finder";
 import { mentionedIn, unlessMentioned } from "../leftout";
 import { date, link, list, object, prose, sure, type Sure } from "../tidy";
 import { websiteOf } from "../website";
@@ -56,15 +58,41 @@ export const buyers: Kind<Buyers> = {
   path: "/buyers",
   price: "PRICE_BUYERS_MICRO",
   usualPrice: "5000",
-  // Up to 47 searches and some 35 questions to the model. Usual is a good half of it.
-  worstMicro: 250_000,
-  modelWorstMicro: 60_000,
-  needsSearch: true,
+  // Nearly all of them take no search at all. A narrow trade takes up to six of its own.
+  worstMicro: 36_000,
+  modelWorstMicro: 12_000,
   most: MOST_BUYERS,
   keepFound: DAY / 2,
   keepNothing: DAY / 2,
 
   fields: (input) => ({ days: daysOf(input.days, BUYER_DAYS) }),
+
+  /** First the seller, which is known for 30 days; then the events that could fit it; and then the finder chooses among them. */
+  async ask(env, kind, ask) {
+    const { website } = ask;
+    let kept = await sellerOf(env, website);
+    const isNew = kept === null;
+    let first: Said | null = null;
+    if (!kept) {
+      first = await sayTo(env, "/seller", JSON.stringify({ website, pool: ask.pool, search: ask.search }));
+      kept = first?.status === 200 ? object(first.body.kept) : null;
+      // It is no website, or the finder had trouble with it.
+      if (!first || first.status !== 200 || !kept?.selling) return resultOf(kind, website, first);
+    }
+    const events = await eventsFor(env, object(kept!.selling), Number(ask.days));
+    const { website: _, ...more } = ask;
+    // The events are JSON already.
+    const body = `${JSON.stringify({ website, ...more, kept }).slice(0, -1)},"events":[${events.join(",")}]}`;
+    const said = await sayTo(env, kind.path, body);
+    const result = resultOf(kind, website, said);
+    if (first && result.bill.cost !== null) result.bill = { cost: result.bill.cost + (first.bill.cost ?? 0), model: (result.bill.model ?? 0) + (first.bill.model ?? 0), searches: result.bill.searches + first.bill.searches };
+    if (result.kind !== "answer" || !said) return result;
+    await keepSeller(env, website, said.body.kept, isNew);
+    await keepStories(env, said.body.stories);
+    const never = await neverNamed(env, result.answer.companies.map((c) => c.website));
+    if (never.size) result.answer.companies = result.answer.companies.filter((c) => !never.has(c.website));
+    return result;
+  },
 
   tidy(b, website) {
     if (typeof b.found !== "boolean") return null;

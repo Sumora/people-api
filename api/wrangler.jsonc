@@ -25,7 +25,7 @@
   ],
   "durable_objects": { "bindings": [{ "name": "FINDER", "class_name": "Finder" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Finder"] }],
-  // Every 5 minutes: give back stuck reservations. Every hour: delete what is old.
+  // Every 5 minutes: give back stuck reservations, and one piece of work for the pool of events. Every hour: delete what is old.
   "triggers": { "crons": ["*/5 * * * *", "10 * * * *"] },
   // Our own lines only. Invocation logs would write down who asked, from which network address.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
@@ -37,7 +37,7 @@
     "PRICE_WHO_MICRO": "5000",
     "PRICE_COMPANY_MICRO": "5000",
     "PRICE_SIGNALS_MICRO": "5000",
-    // For each company that is named, at most ten. One question can cost far more than it brings: see DEPLOY.md.
+    // For each company that is named, at most ten.
     "PRICE_BUYERS_MICRO": "5000",
     // With an own search key, when it was used. More than what our model costs for a question.
     "OWN_KEY_PRICE_MICRO": "3000",
@@ -52,6 +52,10 @@
     // pool, and at the cost of the model alone.
     "FREE_MISSES_PER_DAY": "40",
     "OWN_KEY_MISSES_PER_DAY": "100",
+    // The pool of events that "buyers" chooses from: web searches in a day for all together, and what
+    // our model may cost for it. "0" searches: only official registers fill it. See DEPLOY.md.
+    "EVENT_SEARCHES_PER_DAY": "400",
+    "EVENT_MODEL_USD_PER_DAY": "1.50",
     "NEW_ACCOUNTS_PER_DAY": "100",
     "CODE_MAILS_PER_DAY": "300",
     // Credit packs: what somebody pays and what they get. "product" is a one-time product at Dodo

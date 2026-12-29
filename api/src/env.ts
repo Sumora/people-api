@@ -54,6 +54,10 @@ export interface Env {
   /** Questions without an account: how many a day from one network, and what all of them may take out of the pool. "0" closes it. */
   TRIES_PER_DAY: string;
   TRY_USD_PER_DAY: string;
+  /** For the pool of events that "buyers" chooses from: web searches in a day, for all together. "0": only the registers fill it. Missing: nothing does. */
+  EVENT_SEARCHES_PER_DAY?: string;
+  /** What our model may cost for that in a day. */
+  EVENT_MODEL_USD_PER_DAY?: string;
   /** Other websites whose pages may ask such a question, with commas between them. */
   TRY_ORIGINS?: string;
   /** Send visitors of the front page here instead. Empty: our own front page. */
@@ -92,10 +96,6 @@ export const RULES = {
   removalsInOneList: 200,
   /** The most that our model may cost for one question. */
   modelWorstMicro: 4_000,
-  /** The most that a question of the usual size may cost. A dearer one counts as several, wherever questions are counted. */
-  usualWorstMicro: 20_000,
-  /** The dearer ones together get only this part of each daily pot, so that the others go on. */
-  dearShare: 0.5,
   /** What a name costs us as a rule. Only for sentences like "about 100 names a day". */
   usualNameMicro: 3_000,
   sessionDays: 30,
@@ -108,6 +108,14 @@ export const RULES = {
   finderSeconds: 120,
   keepLogDays: 30,
   keepOpenCheckoutDays: 30,
+  /** The pool of events for "buyers": how long a row and what we read of a seller is kept. */
+  keepEventDays: 30,
+  keepSellerDays: 30,
+  /** One piece of work for the collector: so many stories are checked, with so many searches and so much money at the most. */
+  storiesAtOnce: 8,
+  searchesAtOnce: 24,
+  collectWorstMicro: 30_000,
+  collectSeconds: 100,
   bodyBytes: 10_240,
   hookBytes: 262_144,
   /** Apps that are signed in (OAuth). */

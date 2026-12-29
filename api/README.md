@@ -58,7 +58,8 @@ Please keep these when you send a pull request. There is a test for each.
 - **Money never goes below zero.** Take the price first, ask then, settle last. The balance is always the sum of the ledger.
 - **Nothing found and errors are free.** But whatever cost us something and is not charged is a miss, also for somebody who is left out. One account may have `FREE_MISSES_PER_DAY` of them a day at the cost of the pool that all share, and `OWN_KEY_MISSES_PER_DAY` with an own search key or an empty pool.
 - **Somebody always pays.** Each question takes its worst case out of a purse with an end before it is asked, and is settled after: bought credit, the pool (one account at most `ACCOUNT_POOL_USD_PER_DAY` of it), or the pot for our model (`MODEL_USD_PER_DAY`).
-- **A dear question empties nothing faster.** One that may cost us more than `usualWorstMicro` counts as several wherever questions are counted (free misses, tries without an account), and all of them together get only half of each daily pot (`dearShare`). The dollar limits of an account and of the pots are the same for it.
+- **The pool of events has a purse of its own**, in searches and in dollars a day, spent evenly over the day. It never takes from what the questions live from.
+- **An event is checked once for everybody**, and no name of a person is kept with it. Whoever is left out, is left out there too.
 - **The low price for an own search key is for a key that was used.** An answer without a search costs the usual price.
 - **A fact without a page that says so is no fact.** It is dropped, whatever the finder thinks of it.
 - **No price is written by hand.** Pages, `openapi.json`, `llms.txt`, `SKILL.md` and the MCP server take it from the vars.

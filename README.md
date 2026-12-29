@@ -63,7 +63,7 @@ On websites that open, Crawl4AI is as good as we are (247 to our 250 at 51 compa
 
 **Signals (29 December, 36 companies, 63 true events): here we lose.** One plain web search with a small model found 23 events and got 18 wrong. [smolagents](https://github.com/huggingface/smolagents) found 17 (13 wrong), [GPT Researcher](https://github.com/assafelovic/gpt-researcher) 16 (22 wrong), our signal finder 8 (1 wrong). It is careful and misses too much; an empty answer does not mean that nothing happened. Pull requests are welcome. That was the version of commit `5068807`. The finder was reworked afterwards (`91ac89b`) to miss less; the new one has not taken a public test yet, so these numbers stay until it does.
 
-**Buyers: not tested in public yet.** It is new. In our own tries too many of its reasons did not hold, so read the page before you write to anybody. We will put a test here when there is one.
+**Buyers: not tested in public yet.** It is new. Its reasons are conclusions, so read the page before you write to anybody. We will put a test here when there is one.
 
 **What a right name costs:** with the hits of that test and today's prices about 0.7 cents here, 0.8 at Treg and 2.0 at Monid. One call costs less at Treg, but it names nobody more often. On your own computer you pay your model (about 0.2 cents a company) and your search service, and us nothing.
 

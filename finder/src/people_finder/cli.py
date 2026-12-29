@@ -32,6 +32,7 @@ def main() -> None:
     except ValueError as error:
         sys.exit(str(error))
     if said.serve:
+        from buyer_finder import Collector, Know
         from buyer_finder import Finder as Buyers
         from company_finder import Finder as Companies
         from signal_finder import Finder as Signals
@@ -39,8 +40,16 @@ def main() -> None:
         from .server import serve
 
         one = (finder.model, finder.search)
+        buyers = Buyers.from_env()
         serve(
-            {"/find": finder, "/company": Companies(*one), "/signals": Signals(*one), "/buyers": Buyers(*one)},
+            {
+                "/find": finder,
+                "/company": Companies(*one),
+                "/signals": Signals(*one),
+                "/buyers": buyers,
+                "/seller": Know(buyers),
+                "/collect": Collector(*one),
+            },
             said.serve,
         )
         return

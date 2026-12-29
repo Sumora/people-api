@@ -15,9 +15,9 @@ export interface FinderCall {
   days?: number;
   pool: boolean;
 }
-export type Path = "/find" | "/company" | "/signals" | "/buyers";
+export type Path = "/find" | "/company" | "/signals" | "/buyers" | "/seller" | "/collect";
 
-const usual = async (_: FinderCall, path: Path): Promise<unknown> => ({ "/find": ANN, "/company": ACME, "/signals": NEWS, "/buyers": BUYERS })[path];
+const usual = async (_: FinderCall, path: Path): Promise<unknown> => ({ "/find": ANN, "/company": ACME, "/signals": NEWS, "/buyers": BUYERS, "/seller": SELLER, "/collect": NO_WORK })[path];
 
 /** What stands outside: the finder and the mail service. */
 export const fakes = {
@@ -99,20 +99,26 @@ export const signal = (more: object = {}) => ({ kind: "hiring", what: "Acme look
 export const NEWS = { company: "Acme", days: 7, found: true, signals: [signal()], looked_at: ["its open jobs", "web search"], why: "", searches: 1, cost_usd: 0.008, model_usd: 0.003, seconds: 3, trouble: "" };
 export const NO_NEWS = { ...NEWS, found: false, signals: [], why: "Nothing happened in these days." };
 
+export const SELLING = { name: "Acme", needs: ["office staff", "customer service"], lands: ["US", "GB"] };
 export const buyer = (more: object = {}) => ({ company: "Bright Smile", website: "brightsmile.com", what: "Bright Smile opened its third practice.", kind: "expansion", date: "2026-12-20", source: "https://news.example.com/bright-smile", title: "Third practice", why: "It needs one booking system for all of them.", sure: "sure", ...more });
 export const BUYERS = {
   seller: { website: "acme.com", what: "Acme makes booking software for dentists.", buyers: "Dental practices" },
   days: 14,
   found: true,
   companies: [buyer(), buyer({ company: "Molar", website: "molar.com", kind: "funding", sure: "likely" })],
-  looked_at: ["your website", "web search"],
+  looked_at: ["your website", "120 checked events of the last 14 days"],
   why: "",
-  searches: 27,
-  cost_usd: 0.15,
-  model_usd: 0.04,
-  seconds: 24,
+  searches: 0,
+  cost_usd: 0.004,
+  model_usd: 0.004,
+  seconds: 6,
   trouble: "",
+  kept: { selling: SELLING, read_on: "2026-12-20", judged: { "brightsmile:expansion": [3, "It needs one booking system for all of them."] } },
+  stories: [],
 };
+/** The first step of the same question: only the seller. */
+export const SELLER = { ...BUYERS, found: false, companies: [], looked_at: ["your website"], cost_usd: 0.002, model_usd: 0.002, kept: { ...BUYERS.kept, judged: {} } };
+export const NO_WORK = { stories: [], checked: [], searches: 0, cost_usd: 0, model_usd: 0, seconds: 1, trouble: "" };
 export const NO_BUYERS = { ...BUYERS, found: false, companies: [], why: "Nobody with a reason that could be proved was found." };
 
 export interface Said {

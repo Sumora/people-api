@@ -13,6 +13,17 @@ const json = (res, status, body) => {
 };
 const day = (ago) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
 
+const KEPT = { selling: { name: "Acme", needs: ["office staff", "customer service"], lands: ["US"] }, read_on: day(0), judged: {} };
+
+/** A piece of work for the pool of events: each search finds two stories, and each story is good. */
+function collected(work) {
+  const story = (n) => ({ id: `firm${n}:funding`, company: `Firm ${n}`, what: `Firm ${n} raised $4 million.`, kind: "funding", url: `https://news.example.com/${n}`, day: day(1), firm: "" });
+  const event = ({ id, ...one }) => ({ id, lands: ["US"], needs: ["office staff"], event: { ...one, id, website: `${id.split(":")[0]}.example.com`, source: one.url, sure: "sure" } });
+  const bill = { searches: work.do === "register" ? 0 : 1, cost_usd: 0.005, model_usd: 0.001, seconds: 0.1, trouble: "" };
+  if (work.do === "check") return { ...bill, checked: work.stories.map(event) };
+  return { ...bill, stories: work.do === "search" ? [2 * work.turn, 2 * work.turn + 1].map(story) : [] };
+}
+
 const ANSWERS = {
   "/find": (site, found, searched, ask) => ({
     company: ask.company ?? site.split(".")[0],
@@ -61,29 +72,34 @@ const ANSWERS = {
   "/buyers": (site, found, searched, ask) => ({
     seller: { website: site, what: "Acme makes booking software for dentists.", buyers: "Dental practices in the US" },
     days: ask.days,
-    found: found && searched,
+    found,
     companies:
-      found && searched
+      found
         ? [
             { company: "Bright Smile", website: "brightsmile.example.com", what: "Bright Smile opened its third practice, in Denver.", kind: "expansion", date: day(4), source: "https://brightsmile.example.com/news/denver", title: "Hello, Denver", why: "It needs one booking system for all three practices.", sure: "sure" },
             { company: "Molar & Sons", website: "molar.example.org", what: "Molar & Sons raised $4 million to open ten practices.", kind: "funding", date: day(9), source: "https://molar.example.org/news/ten", title: "Ten new practices", why: "It needs booking software before the first of them opens.", sure: "likely" },
           ]
         : [],
-    looked_at: ["your website", ...(searched ? ["web search"] : [])],
-    why: found && searched ? "" : `Nobody with a reason that could be proved was found in the last ${ask.days} days.`,
-    cost_usd: searched ? 0.15 : 0.002,
+    looked_at: ["your website", `${ask.events?.length ?? 0} checked events of the last ${ask.days} days`],
+    why: found ? "" : `Nobody with a reason that could be proved was found in the last ${ask.days} days.`,
+    cost_usd: 0.004,
     trouble: "",
+    kept: KEPT,
+    stories: [],
   }),
+  // The first step of the same question: only the seller.
+  "/seller": (site) => ({ seller: { website: site, what: "Acme makes booking software for dentists.", buyers: "Dental practices in the US" }, found: false, companies: [], why: "", cost_usd: 0.002, trouble: "", kept: KEPT }),
 };
 
 createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/healthz") return json(res, 200, { ok: true });
   const answer = ANSWERS[req.url];
-  if (req.method !== "POST" || !answer) return json(res, 404, { error: "not_found", cost_usd: 0 });
+  if (req.method !== "POST" || (!answer && req.url !== "/collect")) return json(res, 404, { error: "not_found", cost_usd: 0 });
   if (req.headers["x-internal"] !== SECRET) return json(res, 403, { error: "forbidden", cost_usd: 0 });
   let text = "";
   for await (const chunk of req) text += chunk;
   const ask = JSON.parse(text);
+  if (req.url === "/collect") return json(res, 200, collected(ask));
   const site = ask.website;
   if (!/\./.test(site)) return json(res, 400, { error: "not_a_website", message: "That is not a website." });
   if (site.startsWith("busy-")) return json(res, 503, { error: "busy", message: "too many questions at once", cost_usd: 0 });
@@ -92,5 +108,5 @@ createServer(async (req, res) => {
   await new Promise((r) => setTimeout(r, site.startsWith("slow-") ? 3000 : 250));
   const searched = !site.startsWith("own-") && (ask.pool || Boolean(ask.search));
   const found = !site.startsWith("nobody-") && (!site.startsWith("search-") || searched);
-  json(res, 200, { website: site, ...answer(site, found, searched, ask), model_usd: 0.001, searches: searched ? 1 : 0, seconds: 0.3 });
+  json(res, 200, { website: site, ...answer(site, found, searched, ask), model_usd: 0.001, searches: searched && !ask.kept && req.url !== "/seller" ? 1 : 0, seconds: 0.3 });
 }).listen(PORT, "127.0.0.1", () => console.log(`fake finder on http://127.0.0.1:${PORT}`));

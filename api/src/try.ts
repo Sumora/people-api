@@ -1,7 +1,7 @@
 import { DAY, whole, type Ctx, type Env } from "./env";
 import { askAsGuest, questionOf } from "./ask";
 import { ApiError, json, readObject } from "./http";
-import { KINDS, countsAs, type KindName } from "./kinds";
+import { KINDS, type KindName } from "./kinds";
 import { networkWants, takeAll } from "./limits";
 
 /** One question without an account, for the box on our own pages: few a day for each network, and all of them out of one small pot. */
@@ -34,10 +34,8 @@ export async function tryOut(c: Ctx): Promise<Response> {
   if (typeof ask !== "string" || !Object.hasOwn(KINDS, ask)) throw new ApiError(400, "bad_request", `"ask" has to be one of: ${Object.keys(KINDS).join(", ")}.`);
   // Read before it is counted, so a typing mistake costs no try. No other field and no search key gets through.
   const q = questionOf(c.env, ask as KindName, { website, ...(ask === "signals" && { days: 30 }) }, new Headers());
-  // A dear question takes more than half of the tries, so there is one of them a day for a network.
-  const places = countsAs(q.kind.worstMicro) > 1 ? Math.floor(most / 2) + 1 : 1;
-  const { full } = await takeAll(c.env, await networkWants(c, "try", most, most * 4), DAY, places);
-  if (full) throw over(c.env, places > 1 ? `Without an account this question can be asked once a day, and it counts as ${places} of your ${most}.` : `Those were your ${most} questions for today.`);
+  const { full } = await takeAll(c.env, await networkWants(c, "try", most, most * 4), DAY);
+  if (full) throw over(c.env, `Those were your ${most} questions for today.`);
   try {
     return json(200, await askAsGuest(c, q));
   } catch (e) {

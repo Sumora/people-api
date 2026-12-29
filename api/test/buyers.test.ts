@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
-import { BUYERS, NEWS, NO_BUYERS, SHOP, ask, askFor, bearer, booksAreRight, buyer, call, count, elsewhere, env, fakes, join, setCredit } from "./help";
+import { describe, expect, it } from "vitest";
+import { BUYERS, NO_BUYERS, SELLER, SHOP, askFor, bearer, booksAreRight, buyer, call, elsewhere, env, fakes, join, setCredit } from "./help";
 
-/** The dear question: one price for each company in the answer, and many searches before it. */
+/** One price for each company in the answer. It chooses from the pool of events (events.test.ts). */
 const PRICE = 5_000;
-const WORST = 250_000;
+const WORST = 36_000;
 const own = { "x-search-provider": "linkup", "x-search-key": "sk-mine" };
 const used = async (column = "used_micro") => (await env.DB.prepare(`SELECT ${column} AS n FROM pool`).first<number>("n")) ?? 0;
-const counter = async (like: string) => (await env.DB.prepare("SELECT n FROM counters WHERE bucket LIKE ?1").bind(like).first<number>("n")) ?? 0;
 const left = async (key: string) => Math.round((await call("GET", "/v1/account", { headers: bearer(key) })).body.credit_left_usd * 1e6);
 const many = (n: number) => ({ ...BUYERS, companies: Array.from({ length: n }, (_, i) => buyer({ company: `Firm ${i}`, website: `firm${i}.com` })) });
 const leaveOut = (name: string, website: string) => call("POST", "/v1/remove", { body: { website, name, email: "a@example.org" }, headers: elsewhere() });
@@ -26,8 +25,9 @@ describe("/v1/buyers", () => {
     const r = await askFor("buyers", key);
     expect(Object.keys(r.body)).toEqual(["found", "seller", "companies", "days", "looked_at", "why", "website", "charged_usd", "credit_left_usd", "cached", "request_id", "seconds"]);
     expect(r.body).toMatchObject({ found: true, seller: BUYERS.seller, companies: BUYERS.companies, days: 14, why: null, charged_usd: 0.01, credit_left_usd: 0.99 });
-    expect(fakes.paths).toEqual(["/buyers"]);
-    expect(fakes.asked).toEqual([{ website: "acme.com", days: 14, pool: true }]);
+    // First the seller, then the choice, with what is known of the seller and the events that could fit.
+    expect(fakes.paths).toEqual(["/seller", "/buyers"]);
+    expect(fakes.asked).toEqual([{ website: "acme.com", pool: true }, { website: "acme.com", days: 14, pool: true, kept: SELLER.kept, events: [] }]);
     // A copy costs the same.
     expect((await askFor("buyers", key)).body).toMatchObject({ cached: true, charged_usd: 0.01, credit_left_usd: 0.98 });
     fakes.finder = () => many(5);
@@ -84,11 +84,11 @@ describe("/v1/buyers", () => {
   });
 });
 
-describe("the money of the dear question", () => {
+describe("the money of a question for buyers", () => {
   it("is held for ten companies and settled for those that are named", async () => {
     const { key } = await join();
     let during = 0;
-    fakes.finder = async () => ((during = await left(key)), BUYERS);
+    fakes.finder = async (_, path) => ((during = await left(key)), path === "/seller" ? SELLER : BUYERS);
     await askFor("buyers", key);
     expect(during).toBe(1_000_000 - 10 * PRICE);
     expect(await left(key)).toBe(1_000_000 - 2 * PRICE);
@@ -120,75 +120,37 @@ describe("the money of the dear question", () => {
 
   it("costs less for each company with an own search key that was used", async () => {
     const { key } = await join();
+    fakes.finder = (_, path) => (path === "/seller" ? SELLER : { ...BUYERS, searches: 3, cost_usd: 0.015 });
     expect((await askFor("buyers", key, "acme.com", { headers: own, env: { OWN_KEY_PRICE_MICRO: "3000" } })).body.charged_usd).toBe(0.006);
     expect(await used()).toBe(0);
-    expect(await used("model_micro")).toBe(40_000);
+    expect(await used("model_micro")).toBe(6_000); // both steps
   });
 
-  it("takes its worst case out of the pool, and one account no more of it than before", async () => {
+  it("takes its worst case out of the pool, and settles for what both steps have cost", async () => {
     const { key } = await join();
     let during = 0;
-    fakes.finder = async () => ((during = await used()), BUYERS);
+    fakes.finder = async (_, path) => ((during = await used()), path === "/seller" ? SELLER : BUYERS);
     await askFor("buyers", key);
     expect(during).toBe(WORST);
-    expect(await used()).toBe(150_000);
-    // 30 cents a day for one account: half are gone, and the next one could cost 25.
-    const r = await askFor("buyers", key, "b.com");
-    expect(r).toMatchObject({ status: 429, body: { error: "free_share_used_up" } });
-    expect(r.body.message).toContain("one or two");
-    expect(await used()).toBe(150_000);
-    // The usual questions go on, and what was refused has left nothing behind.
-    fakes.reset();
-    expect((await ask(key, "b.com")).status).toBe(200);
-    expect(await counter("miss:%")).toBe(0);
-    expect(await counter("dear:searches")).toBe(150_000);
+    expect(await used()).toBe(6_000);
+    // The seller is known now: only the choice is paid for.
+    await askFor("buyers", key, "acme.com&fresh=1");
+    expect(await used()).toBe(10_000);
   });
 
-  it("leaves half of the pool to the other questions, and does not ask in vain", async () => {
-    const o = { env: { POOL_USD_PER_DAY: "1" } };
-    const people = await Promise.all([1, 2, 3, 4].map((n) => join(`p${n}@example.org`)));
-    const said = [];
-    for (const p of people) said.push(await askFor("buyers", p.key, `${p.key.slice(-6)}.com`, o));
-    // 15 cents each, and 25 have to be there: after two of them 20 of the 50 cents are left.
-    expect(said.map((r) => r.status)).toEqual([200, 200, 503, 503]);
-    expect(said[2]!.body).toMatchObject({ error: "free_pool_empty", message: expect.stringContaining("cannot be answered without them") });
-    expect(fakes.asked).toHaveLength(2);
-    expect(await used("model_micro")).toBe(0);
-    fakes.reset();
-    expect((await ask(people[3]!.key, "x.com", o)).status).toBe(200);
-    // What was not taken in the end was given back.
-    expect(await counter("dear:searches")).toBe(300_000);
-    expect(await count("SELECT COUNT(*) AS n FROM counters WHERE bucket LIKE 'miss:%' AND n > 0")).toBe(0);
-  });
-
-  it("counts as many when it finds nothing", async () => {
+  it("has the same free limits as the other questions", async () => {
     const { key } = await join();
-    fakes.finder = () => ({ ...NO_BUYERS, cost_usd: 0.05 });
-    const o = { env: { ...roomy, FREE_MISSES_PER_DAY: "30" } };
-    expect((await askFor("buyers", key, "a.com", o)).status).toBe(200);
-    expect(await counter("miss:%")).toBe(13);
-    expect((await askFor("buyers", key, "b.com", o)).status).toBe(200);
-    const r = await askFor("buyers", key, "c.com", o);
-    expect(r).toMatchObject({ status: 429, body: { error: "free_misses_used_up", message: expect.stringContaining("counts as 13") } });
+    const o = { env: { FREE_MISSES_PER_DAY: "2" } };
+    fakes.finder = (_, path) => (path === "/seller" ? SELLER : NO_BUYERS);
+    for (const w of ["a.com", "b.com"]) expect((await askFor("buyers", key, w, o)).status).toBe(200);
+    expect(await askFor("buyers", key, "c.com", o)).toMatchObject({ status: 429, body: { error: "free_misses_used_up" } });
+    const tryIt = (website: string) => call("POST", "/try", { body: { ask: "buyers", website }, headers: { origin: "https://api.test" } });
     fakes.reset();
-    expect((await ask(key, "c.com", o)).status).toBe(200);
-  });
-
-  it("cannot empty the pot of our model with own search keys", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { key } = await join();
-    fakes.finder = () => ({ ...NO_BUYERS, model_usd: 0.05 });
-    const o = { headers: own, env: { OWN_KEY_MISSES_PER_DAY: "100", MODEL_USD_PER_DAY: "10" } };
-    const said = [];
-    for (let i = 0; i < 8; i++) said.push((await askFor("buyers", key, `s${i}.com`, o)).status);
-    expect(said).toEqual([200, 200, 200, 200, 200, 200, 429, 429]); // 15 places each
-    expect(await used("model_micro")).toBe(300_000); // no more than 100 of the usual ones could cost
-    const other = await join();
-    fakes.finder = () => ({ ...BUYERS, model_usd: 0.05 });
-    const small = { headers: own, env: { MODEL_USD_PER_DAY: "0.7" } };
-    expect(await askFor("buyers", other.key, "x.com", small)).toMatchObject({ status: 503, body: { error: "free_pool_empty" } }); // its half is gone
-    fakes.reset();
-    expect((await askFor("signals", other.key, "x.com", small)).status).toBe(200);
+    const r = await tryIt("acme.com");
+    expect(r.body).toMatchObject({ found: true, days: 14, companies: BUYERS.companies });
+    expect(r.body).not.toHaveProperty("charged_usd");
+    expect(r.body).not.toHaveProperty("kept");
+    expect((await tryIt("other.com")).status).toBe(200);
   });
 
   it("is paid out of the purse of somebody who has bought credit", async () => {
@@ -196,31 +158,8 @@ describe("the money of the dear question", () => {
     await env.DB.prepare("UPDATE accounts SET search_micro = 400000").run();
     const o = { env: { ...SHOP, POOL_USD_PER_DAY: "0" } };
     expect((await askFor("buyers", key, "acme.com", o)).status).toBe(200);
-    expect(await env.DB.prepare("SELECT search_micro AS n FROM accounts").first<number>("n")).toBe(250_000);
-    expect(fakes.asked[0]).toMatchObject({ pool: true, paid: true });
+    expect(await env.DB.prepare("SELECT search_micro AS n FROM accounts").first<number>("n")).toBe(394_000);
+    expect(fakes.asked.at(-1)).toMatchObject({ pool: true, paid: true });
     expect(await used()).toBe(0);
-  });
-});
-
-describe("the dear question without an account", () => {
-  const from = { origin: "https://api.test" };
-  const tryIt = (kind: string, website: string, headers: Record<string, string> = {}, vars: object = {}) => call("POST", "/try", { body: { ask: kind, website }, headers: { ...from, ...headers }, env: vars });
-
-  it("goes once a day for a network, beside a few of the usual ones", async () => {
-    expect((await tryIt("who", "a.com")).status).toBe(200);
-    const r = await tryIt("buyers", "acme.com");
-    expect(r.body).toMatchObject({ found: true, days: 14, companies: BUYERS.companies });
-    expect(r.body).not.toHaveProperty("charged_usd");
-    expect(await tryIt("buyers", "b.com")).toMatchObject({ status: 429, body: { error: "tries_used_up", message: expect.stringContaining("once a day") } });
-    for (const w of ["b.com", "c.com", "d.com"]) expect((await tryIt("who", w)).status).toBe(200);
-    expect((await tryIt("who", "e.com")).status).toBe(429);
-  });
-
-  it("leaves half of the guests' part to the others", async () => {
-    const vars = { TRY_USD_PER_DAY: "0.60" };
-    expect((await tryIt("buyers", "a.com", elsewhere(), vars)).status).toBe(200);
-    expect((await tryIt("buyers", "b.com", elsewhere(), vars)).status).toBe(429);
-    fakes.finder = () => NEWS;
-    expect((await tryIt("signals", "b.com", elsewhere(), vars)).status).toBe(200);
   });
 });

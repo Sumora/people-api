@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isGeneralMail, withoutContacts } from "../src/contacts";
 import { text } from "../src/tidy";
-import { BUYERS, buyer, ACME, ANN, NEWS, askFor, ask, fakes, join, signal } from "./help";
+import { ACME, ANN, BUYERS, NEWS, NO_WORK, SELLER, ask, askFor, buyer, fakes, join, signal } from "./help";
 
 describe("contacts of a person", () => {
   it("are taken out of free text", () => {
@@ -44,6 +44,8 @@ describe("contacts of a person", () => {
         "/company": { ...ACME, facts: { what: f("Call Bob at +1 512 555 0100."), email: f("bob.ray@acme.com"), phone: f("+1 512 555 0100"), register: f("HRB 123456789 B"), address: f("12 Example Street, bob.ray@acme.com") } },
         "/signals": { ...NEWS, signals: [signal({ what: "Bob Ray (bob.ray@acme.com) joins.", why: "Call +1 512 555 0100", title: "bob.ray@acme.com" }), signal({ what: "bob.ray@acme.com" })] },
         "/buyers": { ...BUYERS, companies: [buyer({ what: "Bob Ray (bob.ray@acme.com) opens a branch.", why: "It needs you. Call +1 512 555 0100" })] },
+        "/seller": SELLER,
+        "/collect": NO_WORK,
       })[path];
     const [who, company, news, buyers] = [await ask(key), await askFor("company", key), await askFor("signals", key), await askFor("buyers", key)];
     for (const r of [who, company, news, buyers]) expect(r.text).not.toMatch(/bob\.ray@|0171/);

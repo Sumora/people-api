@@ -79,35 +79,48 @@ async function send(env: Env, path: string, body: string): Promise<Reply> {
   return one.ask(path, body, internal);
 }
 
-export async function askFinder<A>(env: Env, kind: Kind<A>, ask: FinderAsk): Promise<FinderResult<A>> {
-  let reply: Reply;
+/** What the finder said, not yet read as an answer. null = it did not answer in time, or not at all. */
+export interface Said {
+  asked: boolean;
+  status: number;
+  body: Raw;
+  bill: Bill;
+}
+
+export async function sayTo(env: Env, path: string, body: string, seconds: number = RULES.finderSeconds): Promise<Said | null> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
-    reply = await Promise.race([
-      send(env, kind.path, JSON.stringify(ask)),
+    const reply = await Promise.race([
+      send(env, path, body),
       new Promise<never>((_, no) => {
-        timer = setTimeout(() => no(new Error("too slow")), RULES.finderSeconds * 1000);
+        timer = setTimeout(() => no(new Error("too slow")), seconds * 1000);
       }),
     ]);
+    let said: Raw = {};
+    try {
+      said = object(JSON.parse(reply.text));
+    } catch {}
+    return { asked: reply.asked, status: reply.status, body: said, bill: billOf(said) };
   } catch {
     // Never log the error itself: it could quote the request, and with it a caller's search key.
-    console.error(`finder ${kind.path}: no answer`);
-    return { kind: "trouble", busy: false, bill: { cost: null, model: null, searches: 0 } };
+    console.error(`finder ${path}: no answer`);
+    return null;
   } finally {
     clearTimeout(timer);
   }
+}
 
-  let body: Raw = {};
-  try {
-    body = object(JSON.parse(reply.text));
-  } catch {}
-  const bill = billOf(body);
+export const askFinder = async <A>(env: Env, kind: Kind<A>, ask: FinderAsk): Promise<FinderResult<A>> => resultOf(kind, ask.website, await sayTo(env, kind.path, JSON.stringify(ask)));
+
+export function resultOf<A>(kind: Kind<A>, website: string, reply: Said | null): FinderResult<A> {
+  if (!reply) return { kind: "trouble", busy: false, bill: { cost: null, model: null, searches: 0 } };
+  const { body, bill } = reply;
   // It never reached the finder, so it cannot have cost anything.
   if (!reply.asked) return { kind: "trouble", busy: false, bill: { cost: 0, model: 0, searches: 0 } };
 
   if (reply.status === 400) return { kind: "refused", error: String(body.error ?? ""), bill: { ...bill, cost: bill.cost ?? 0, model: bill.model ?? 0 } };
   // 502 = its model or its search was down. That is an outage and no answer, but it can have cost something.
-  const answer = reply.status === 200 ? kind.tidy(body, ask.website) : null;
+  const answer = reply.status === 200 ? kind.tidy(body, website) : null;
   if (answer) return { kind: "answer", answer, bill };
   console.error(`finder ${kind.path}: trouble, status ${reply.status}`);
   return { kind: "trouble", busy: body.error === "busy", bill };

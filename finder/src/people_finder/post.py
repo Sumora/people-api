@@ -78,3 +78,15 @@ def ask(
         except (OSError, ValueError) as error:
             said = type(error).__name__
     raise Trouble(service, status, said)
+
+
+def text(service: str, url: str, headers: Mapping[str, str], seconds: float = 20.0) -> str:
+    """The same for an answer that is not JSON, asked once."""
+    request = urllib.request.Request(url, None, {"User-Agent": AGENT, **headers})
+    try:
+        with urllib.request.urlopen(request, timeout=seconds, context=_TRUST) as answer:
+            return answer.read(5_000_000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as error:
+        raise Trouble(service, error.code) from None
+    except OSError as error:
+        raise Trouble(service, 0, type(error).__name__) from None

@@ -43,13 +43,13 @@ export async function networkBucket(c: Ctx, use: string, wide = false): Promise<
   return `${use}:${await salted(secret(c.env, "HASH_SALT"), `network ${day}`, network(c.req, wide))}`;
 }
 
-/** Everything or nothing, `amount` out of each: what was taken before one that is full is given back. `full` says which one that was. */
-export async function takeAll(env: Env, wants: { bucket: string; most: number }[], windowMs: number, amount = 1): Promise<{ taken: Taken[]; full: (Taken & { at: number }) | null }> {
+/** Everything or nothing: what was taken before one that is full is given back. `full` says which one that was. */
+export async function takeAll(env: Env, wants: { bucket: string; most: number }[], windowMs: number): Promise<{ taken: Taken[]; full: (Taken & { at: number }) | null }> {
   const taken: Taken[] = [];
   for (const [at, { bucket, most }] of wants.entries()) {
-    const t = await take(env, bucket, windowMs, most, amount);
+    const t = await take(env, bucket, windowMs, most);
     if (!t.ok) {
-      for (const one of taken) await giveBack(env, one, amount);
+      for (const one of taken) await giveBack(env, one);
       return { taken: [], full: { ...t, at } };
     }
     taken.push(t);

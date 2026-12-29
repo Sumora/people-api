@@ -20,7 +20,7 @@ const DOES = {
   who: ["Reading who they say they are", "Looking for a page that proves it", "Checking that they are still there"],
   company: ["Reading its own pages", "Looking for the imprint", "Keeping only what a page proves"],
   signals: ["Reading its news and open jobs", "Looking at the date of each", "Leaving out what is old"],
-  buyers: ["Reading what you sell", "Searching for what just happened", "Reading the news", "Opening each company's own website", "Checking the day and the reason", "Leaving out what cannot be proved"],
+  buyers: ["Reading what you sell", "Looking through what just happened", "Who of them needs that now?", "Checking each reason", "Leaving out what does not hold"],
 };
 
 const box = (tag, cls, ...parts) => {
@@ -105,11 +105,11 @@ export function board(done) {
     const now = el("p", "", { class: "gives" });
     const steps = [`Opening ${short(website).slice(0, 40)}`, ...DOES[kind]].map((s) => `${s}…`);
     now.textContent = steps[0];
-    show(now, el("span", null, { class: "wait", "aria-hidden": "true" }), box("p", "fine", kind === "buyers" ? "About 25 seconds. " : "2 to 30 seconds. ", clock));
+    show(now, el("span", null, { class: "wait", "aria-hidden": "true" }), box("p", "fine", "2 to 30 seconds. ", clock));
     const t0 = performance.now();
     let at = 0;
     const tick = setInterval(() => (clock.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`), 100);
-    const next = setInterval(() => at < steps.length - 1 && (now.textContent = steps[++at]), kind === "buyers" ? 4000 : 2400);
+    const next = setInterval(() => at < steps.length - 1 && (now.textContent = steps[++at]), 2400);
     try {
       const a = form.dataset.to === "/try" ? await api("POST", "/try", { ask: kind, website }) : await api("POST", `/v1/${kind}`, { website, ...(picked().dataset.days && { days: Number($("days").value) }) });
       const cost = `${a.charged_usd ? `Cost ${dollars(a.charged_usd)}` : "Free"}, ${a.seconds} seconds${a.cached ? ", from memory" : ""}`;

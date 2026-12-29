@@ -1,3 +1,5 @@
+import type { Env } from "../env";
+import type { FinderAsk, FinderResult } from "../finder";
 import type { Blocks } from "../leftout";
 import type { Raw } from "../tidy";
 
@@ -21,14 +23,14 @@ export interface Kind<A> {
   worstMicro: number;
   /** The same for our model alone, where it is more than RULES.modelWorstMicro. */
   modelWorstMicro?: number;
-  /** Nothing can be said without a web search, so an empty pool ends it at once. */
-  needsSearch?: true;
   /** Where each thing in an answer has its price: how many there can be. Otherwise an answer has one price. */
   most?: number;
   /** How long a copy is kept, in milliseconds. */
   keepFound: number;
   keepNothing: number;
   fields(input: Raw): Fields;
+  /** Where one call of the finder is not enough. */
+  ask?(env: Env, kind: Kind<A>, ask: FinderAsk): Promise<FinderResult<A>>;
   /** Checks what the finder said and cuts it to size. Null = not a usable answer. */
   tidy(body: Raw, website: string): A | null;
   /** Is this worth its price? */

@@ -53,9 +53,29 @@ npx wrangler containers push sumora-free-api-finder:1        # prints the addres
 
 Take a new tag for each new image. With an address, `wrangler deploy` needs no Docker.
 
-The other vars: `PRICE_WHO_MICRO`, `PRICE_COMPANY_MICRO`, `PRICE_SIGNALS_MICRO`, `PRICE_BUYERS_MICRO` (for each company that is named), `OWN_KEY_PRICE_MICRO` and `CREDIT_MICRO` are in millionths of a dollar. `SEARCH_PROVIDERS` lists whose keys callers may bring; do not add `searxng` on a public server. A number with a typing mistake, or one that is missing, stops the API; it does not make it free.
+The other vars: `PRICE_WHO_MICRO`, `PRICE_COMPANY_MICRO`, `PRICE_SIGNALS_MICRO`, `PRICE_BUYERS_MICRO` (for each company that is named), `OWN_KEY_PRICE_MICRO` and `CREDIT_MICRO` are in millionths of a dollar. `SEARCH_PROVIDERS` lists whose keys callers may bring; do not add `searxng` on a public server. A number with a typing mistake, or one that is missing, stops the API; it does not make it free. Only `PRICE_BUYERS_MICRO` may be missing: it is 5000 then.
 
-**Look at the price of buyers before you open it.** One such question makes 15 to 47 web searches and reads some 60 pages, and it is paid only for the companies it names. Work out what your search service takes for that, and set `PRICE_BUYERS_MICRO` so that it is worth it. Until then your limits are what protects you: such a question may take at most half of each daily pot, and one account no more than `ACCOUNT_POOL_USD_PER_DAY`, which with 0.30 is one or two of them a day. Bought credit can run out of `PAID_SEARCH_SHARE` long before it is spent when the price is too low.
+**The pool of events for buyers.** `/v1/buyers` chooses from events that were collected and checked before anybody asked. The cron that runs every five minutes does one small piece of that work: it asks an official register, makes one search, or checks eight stories. A question itself then takes no search at all, or a few for a rare trade.
+
+| Var | What it is |
+| - | - |
+| `EVENT_SEARCHES_PER_DAY` | web searches for the pool in a day, for all together. `"400"` is a good start. `"0"`: only the registers fill it. Without this var nothing is collected, and `/v1/buyers` names nobody |
+| `EVENT_MODEL_USD_PER_DAY` | what the model may cost for it in a day. `"1.50"` if you say nothing |
+
+Both are spread evenly over the day, and are not taken from the pool of free searches. The finder's container needs a search of its own for this (`FINDER_ENV_...`, below); without one only the registers work. They are free and need no key: the FDA, ClinicalTrials.gov, NIH RePORTER, USAspending, TED of the European Union and the British Find a Tender. The register of the American SEC wants an address in every question at which it can reach you: set `FINDER_ENV_SEC_CONTACT` to one, or leave it out and the SEC is not asked. After two weeks the pool is full.
+
+What it does:
+
+```sh
+npx wrangler d1 execute DB --remote -c wrangler.prod.jsonc --command "SELECT state, COUNT(*) FROM events GROUP BY state"
+npx wrangler d1 execute DB --remote -c wrangler.prod.jsonc --command "SELECT no, COUNT(*) FROM events WHERE state = 'out' GROUP BY no ORDER BY 2 DESC LIMIT 20"
+```
+
+**A company that does not want to be named to sellers** is taken out for good, from the pool and from the copies of answers, with one line:
+
+```sh
+npx wrangler d1 execute DB --remote -c wrangler.prod.jsonc --command "INSERT INTO never_named (website) VALUES ('their-website.com')"
+```
 
 ## 2. Database and first deploy
 

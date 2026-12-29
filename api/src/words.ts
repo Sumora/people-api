@@ -189,7 +189,7 @@ const SAID: Record<KindName, () => Record<string, unknown>> = {
       },
     ],
     days: 14,
-    looked_at: ["your website", "web search"],
+    looked_at: ["your website", "940 checked events of the last 14 days"],
   }),
 };
 

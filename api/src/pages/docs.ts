@@ -70,7 +70,7 @@ ${rows([
   ["sure", "“sure” or “likely”, see below."],
   ["looked_at", "Where we looked."],
 ])}`,
-  buyers: html`<p>We read what you sell and to whom, think of what has to happen to a company before it needs that, and look for companies to which it happened. There are at most ${MOST_BUYERS} <code>companies</code>, the strongest reason first. Often there are fewer, because we leave out what we cannot prove.</p>
+  buyers: html`<p>All day we collect what has just happened at companies, from official registers and from the news, and check each event once: is it true, is it new, whose website is that? When you ask, we read what you sell and to whom, and choose the companies whose news makes them need it. There are at most ${MOST_BUYERS} <code>companies</code>, the strongest reason first. Often there are fewer, because we leave out what we cannot prove.</p>
 ${rows([
   ["seller", "What we think you sell, and to whom. Look here first: if this is wrong, so is the rest."],
   ["company, website", "Who could buy, and its own website. No names of people. For those, ask the People API."],
@@ -82,7 +82,7 @@ ${rows([
   ["sure", "“sure” or “likely”, see below."],
   ["looked_at", "Where we looked."],
 ])}
-<p>It takes about 25 seconds and many searches. On free credit it works once or twice a day. This question is new and has not been tested in public yet.</p>`,
+<p>For a rare trade we also search while you wait, and that takes longer. The same question gives the same companies until something new happens. This question is new and has not been tested in public yet.</p>`,
 };
 
 const COMMON: Row[] = [
@@ -199,7 +199,7 @@ ${n.packs.length > 0 && html`<p>After that you buy credit when you need it, <a h
 <p>A program can ask for a payment link too: <code>POST /v1/buy</code> with <code>{"pack": "${n.packs[0]!.id}"}</code> answers with <code>checkout_url</code>. A person has to open it and pay.</p>`}
 <p>With free credit you can ask for about ${n.freeNames} names a day at most. All free web searches share one pot for each day, and each account gets a part of it. When your part is used up you get <code>free_share_used_up</code>. Your next part is there at 00:00 UTC.${n.packs.length > 0 && " Who has bought credit does not depend on it."}</p>
 <p>When the whole pot is empty we still read the company's own website. If that does not answer the question, you get <code>free_pool_empty</code> and pay nothing.</p>
-<p>Questions that find nothing are free, but they cost us something. So on free credit at most ${n.misses} a day for each account may find nothing, and at most ${n.ownMisses} with your own search key or while the pot is empty. A question about buyers takes many searches and counts as several. After that you get <code>free_misses_used_up</code>.${n.packs.length > 0 && " Bought credit has no such limit."}</p>
+<p>Questions that find nothing are free, but they cost us something. So on free credit at most ${n.misses} a day for each account may find nothing, and at most ${n.ownMisses} with your own search key or while the pot is empty. After that you get <code>free_misses_used_up</code>.${n.packs.length > 0 && " Bought credit has no such limit."}</p>
 
 <h2 id="own-search">Your own search key</h2>
 <p>With a key of your own for a web search an answer costs ${n.ownPrice} (from the Buyers API each company), and you do not depend on the pot for free searches. The search service charges you for the searches. If the company's own website was enough and your key was not used, the answer costs the usual price.</p>

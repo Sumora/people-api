@@ -1,5 +1,6 @@
 import { DAY, RULES, secret, type Ctx, type Env } from "./env";
 import { randomText, salted } from "./crypto";
+import { dropEvents } from "./events";
 import { addressOf, sendMail } from "./email";
 import { bad, line, slowDown } from "./http";
 import { giveBack, networkWants, take, takeAll } from "./limits";
@@ -148,6 +149,7 @@ export async function leaveOut(c: Ctx, input: Record<string, unknown>): Promise<
   );
   // Copies of the answer that hold this name go at once as well.
   await dropCopies(c.env, website);
+  await dropEvents(c.env, website);
 
   c.exec.waitUntil(tellUs(c.env, id, website, mail, `Website: ${website}\nName: ${name}\nE-mail: ${mail}\nNote: ${note ?? "-"}\nNumber of the block, to undo it: ${id}\n`));
   return { website };
