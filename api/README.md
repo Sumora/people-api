@@ -1,6 +1,6 @@
 # Sumora Free API: the hosted part
 
-The service around the [finder](../finder): accounts, keys, free credit, credit packs to buy, limits, an MCP server and a few web pages. It is one Cloudflare Worker with a D1 database. One key, four questions about a company: `/v1/who` (People API), `/v1/company` (Company API), `/v1/signals` (Signals API) and `/v1/buyers` (Buyers API). The finder itself is Python and runs beside it in a container.
+The service around the [finder](../finder): accounts, keys, free credit, credit packs to buy, limits, an MCP server that people sign in to with a key or with OAuth, and a few web pages. It is one Cloudflare Worker with a D1 database. One key, four questions about a company: `/v1/who` (People API), `/v1/company` (Company API), `/v1/signals` (Signals API) and `/v1/buyers` (Buyers API). The finder itself is Python and runs beside it in a container.
 
 You only want answers for yourself? Then you do not need this folder. Use [the finder](../finder) alone, on your own computer.
 
@@ -45,6 +45,9 @@ To put it online, see [DEPLOY.md](DEPLOY.md).
 | `src/finder.ts` | The container, and what went wrong when it does not answer |
 | `src/limits.ts`, `src/http.ts` | Counters, body size, network addresses, errors |
 | `src/mcp.ts` | The MCP server, with and without a handshake |
+| `src/oauth.ts` | Signing in to it without a key: the page that asks, codes, tokens, connected apps |
+| `src/clients.ts` | Which app wants to sign in: registration, files about apps, addresses to go back to, what we may call it |
+| `src/google.ts` | "Continue with Google", only when it is set up |
 | `src/openapi.ts` | The description. A test holds real answers against it |
 | `src/pages/`, `public/static/` | The web pages. No framework, no build step, nothing from other servers |
 
@@ -65,8 +68,12 @@ Please keep these when you send a pull request. There is a test for each.
 - **The question log has no answers**, only the website and which question it was.
 - **Somebody who is left out stays out**, with accents, titles, middle names, in another order or as one word (`/team/annlee`), and also in side remarks. One word alone is not taken as a name, and neither are the words of the company's own name: that would take out everything.
 - **No contacts of persons.** Addresses and numbers are taken out of free text, and a company's e-mail address has to be a general one.
+- **An app can only ask.** Its token works at `/mcp` and nowhere else. Keys, buying and the account need our own page.
+- **An app's name proves nothing.** We show the address that people go back to, and only quote what the app calls itself.
+- **Nobody is sent to an address the app did not name before**, letter for letter, and not to a strange one without pressing something.
+- **A code works once and an old refresh token ends the app**: then two have it.
 - **All text from outside is escaped.** `html` in `src/html.ts` does that by itself.
-- **The Worker never opens an address a caller sends.** For the same reason `searxng` is not on the list of search services: its "key" is an address, and the finder would open it.
+- **The Worker never opens an address a caller sends**, with one exception: the file in which an app says who it is (`src/clients.ts`). It has to stand at a public domain name, is at most 5 KB, and we follow it nowhere else. For the same reason `searxng` is not on the list of search services: its "key" is an address, and the finder would open it.
 
 ## Add a question
 

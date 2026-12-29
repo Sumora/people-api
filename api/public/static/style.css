@@ -20,6 +20,8 @@ h1, h2, h3, p, ul, ol, dl, dd, pre, fieldset { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2 { font-family: var(--serif); font-weight: 400; text-align: center; text-wrap: balance; }
 h1 { font-size: clamp(42px, 6.2vw, 82px); line-height: 1; letter-spacing: -0.04em; }
+.one h1 { font-size: clamp(38px, 5vw, 64px); }
+.whole { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 h2 { font-size: clamp(33px, 4.2vw, 52px); line-height: 1.06; letter-spacing: -0.034em; }
 h2.m, h3.m { margin-top: 64px; font-family: var(--serif); font-weight: 400; font-size: clamp(27px, 3vw, 36px); letter-spacing: -0.03em; text-align: center; }
 h1:focus { outline: none; }
@@ -40,6 +42,7 @@ fieldset { min-width: 0; border: 0; }
 .w { width: min(880px, 100% - 44px); margin-inline: auto; }
 .top { padding: clamp(28px, 7svh, 84px) 0 clamp(36px, 5vw, 64px); }
 .sec { padding-block: clamp(40px, 5vw, 72px); }
+.sub strong, .fine strong { font-weight: 500; color: var(--dark); overflow-wrap: anywhere; }
 .sub { max-width: 33em; margin: 18px auto 0; text-align: center; font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-2); text-wrap: balance; }
 .fine { max-width: 36em; margin: 16px auto 0; text-align: center; font-size: 15.5px; color: var(--ink-2); text-wrap: balance; }
 .say { font-size: 17px; text-align: center; color: var(--bad); }
@@ -52,6 +55,8 @@ fieldset { min-width: 0; border: 0; }
 .btn:active { scale: 0.97; }
 .btn.s { height: 42px; padding: 0 18px; font-size: 15.5px; }
 .btn.dark { background: var(--dark); color: #fbf6ea; }
+.btn.white { gap: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.or { margin-top: 18px; }
 .btn.bad { background: var(--bad); color: #fff; }
 .link.bad { color: var(--bad); }
 [aria-disabled="true"] { cursor: progress; opacity: 0.6; }
@@ -115,6 +120,7 @@ fieldset { min-width: 0; border: 0; }
 .three { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; margin-top: 44px; text-align: center; }
 .three h3 { font-family: var(--serif); font-weight: 400; font-size: 26px; line-height: 1.15; letter-spacing: -0.025em; text-wrap: balance; }
 .three h3 a:hover { box-shadow: inset 0 -0.34em var(--logo); }
+.three + .fine { margin-top: 48px; }
 .three p { margin-top: 8px; font-size: 16.5px; color: var(--ink-2); text-wrap: balance; }
 
 /* the key */

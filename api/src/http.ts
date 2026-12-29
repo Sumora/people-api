@@ -30,8 +30,8 @@ export function errorBody(origin: string, e: ApiError): Record<string, unknown> 
   return { error: e.code, message: e.message, docs: `${origin}/docs#error-${e.code}`, ...e.more };
 }
 
-/** Reads the body, but never more than 10 KB of it, whatever Content-Length says. */
-export async function readText(req: Request, most: number = RULES.bodyBytes): Promise<string> {
+/** Reads a body, ours or that of an answer from elsewhere, but never more than 10 KB of it, whatever Content-Length says. */
+export async function readText(req: Request | Response, most: number = RULES.bodyBytes): Promise<string> {
   const tooBig = new ApiError(413, "too_big", "The body may have at most 10 KB.");
   if (Number(req.headers.get("content-length") ?? 0) > most) throw tooBig;
   if (!req.body) return "";
@@ -67,6 +67,15 @@ export async function readObject(req: Request): Promise<Record<string, unknown>>
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw bad("The body has to be a JSON object.");
   return value as Record<string, unknown>;
+}
+
+/** One cookie by its name. Only what we put into them ourselves gets through. */
+export function cookieOf(req: Request, name: string): string | null {
+  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
+    const [key, value] = part.trim().split("=");
+    if (key === name && value && /^[A-Za-z0-9._-]+$/.test(value)) return value;
+  }
+  return null;
 }
 
 /** One line of text from outside: trimmed, no control characters, not too long. */

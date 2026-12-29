@@ -1,5 +1,5 @@
 import { RULES, cents, usd, usdToMicro, whole, type Env } from "./env";
-import { KINDS, type KindName } from "./kinds";
+import { KINDS, priceOf, type KindName } from "./kinds";
 import { packs, shopIsOpen } from "./shop";
 
 /** What pages, files for models and the MCP server say about the four questions, so that they all say the same. */
@@ -90,7 +90,6 @@ export const NAMES = Object.keys(WORDS) as KindName[];
 /** Said on every page that says what this does not do. */
 export const NETWORKS = "We do not open LinkedIn, Facebook, Instagram, X or Reddit. A web search can show a line from them, and then we link to it.";
 
-const priceOf = (env: Env, name: KindName): number => whole(env[KINDS[name].price], KINDS[name].price);
 const forEach = <T>(make: (name: KindName) => T) => Object.fromEntries(NAMES.map((n) => [n, make(n)])) as Record<KindName, T>;
 
 /** About how many names one account can ask for in a day on free credit. */
@@ -99,8 +98,8 @@ export const freeNames = (env: Env): number => Math.max(1, Math.round(usdToMicro
 /** Numbers come from the vars, so no page can show an old one. */
 export function numbers(env: Env) {
   const credit = whole(env.CREDIT_MICRO, "CREDIT_MICRO");
-  const howMany = (micro: number, n: KindName) => Math.floor(micro / Math.max(1, priceOf(env, n))).toLocaleString("en-US");
-  const onePrice = NAMES.every((n) => priceOf(env, n) === priceOf(env, "who"));
+  const howMany = (micro: number, n: KindName) => Math.floor(micro / Math.max(1, priceOf(env, KINDS[n]))).toLocaleString("en-US");
+  const onePrice = NAMES.every((n) => priceOf(env, KINDS[n]) === priceOf(env, KINDS.who));
   /** What some credit buys: "200 answers", or "50 names or 100 companies" where the prices differ. */
   const enough = (micro: number) => (onePrice ? `${howMany(micro, "who")} answers` : `${howMany(micro, "who")} names or ${howMany(micro, "company")} companies`);
   return {
@@ -108,8 +107,8 @@ export function numbers(env: Env) {
     /** What the credit of an account is counted in. */
     counted: onePrice ? "Answers left" : "Names left",
     left: (usdLeft: number) => howMany(Math.round(usdLeft * 1e6), "who"),
-    price: forEach((n) => cents(priceOf(env, n))),
-    priceUsd: forEach((n) => usd(priceOf(env, n))),
+    price: forEach((n) => cents(priceOf(env, KINDS[n]))),
+    priceUsd: forEach((n) => usd(priceOf(env, KINDS[n]))),
     ownPrice: cents(whole(env.OWN_KEY_PRICE_MICRO, "OWN_KEY_PRICE_MICRO")),
     credit: `$${usd(credit)}`,
     creditUsd: usd(credit),

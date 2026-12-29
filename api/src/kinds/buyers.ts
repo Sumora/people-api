@@ -55,6 +55,7 @@ export const buyers: Kind<Buyers> = {
   name: "buyers",
   path: "/buyers",
   price: "PRICE_BUYERS_MICRO",
+  usualPrice: "5000",
   // Up to 47 searches and some 35 questions to the model. Usual is a good half of it.
   worstMicro: 250_000,
   modelWorstMicro: 60_000,

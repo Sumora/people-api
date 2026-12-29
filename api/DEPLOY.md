@@ -107,7 +107,22 @@ What to know about the numbers:
 - `PAID_SEARCH_SHARE` is your safety: with 0.85, a $10 purchase can never cost you more than $8.50 in searches and model. A pack with a bonus can have its own `search_share`, because its credit buys more searches. If buyers use that up before their credit, the log says so. Then a price is too low for what a search costs you.
 - A refund in the Dodo dashboard takes the credit back by itself, a partial refund the same part of it. When the refund is told in other money than the payment, nothing is taken and the log has a line that begins with `BY HAND`. A dispute takes back what is left, and the account cannot buy again. If you win the dispute, give it again by hand and set the account free, see below.
 
-## 5. Switch on and look
+## 5. Continue with Google (optional)
+
+People can always sign in with a code by mail. With this step they also get a button for Google.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview) set up the consent screen: audience "External", your domain, `https://freeapi.your-domain.com/privacy` and `/terms`. Scopes: only `openid` and `email`. Publish it, otherwise only test users get in.
+2. Clients, Create client, "Web application". Authorized redirect URI, exactly: `https://freeapi.your-domain.com/signin/google/callback`. No JavaScript origins.
+3. Set both. The button is not there until both are:
+
+```sh
+npx wrangler secret put GOOGLE_CLIENT_ID -c wrangler.prod.jsonc
+npx wrangler secret put GOOGLE_CLIENT_SECRET -c wrangler.prod.jsonc
+```
+
+Only addresses whose mailbox Google runs get in this way (Gmail and Google Workspace). All others are asked to use the code.
+
+## 6. Switch on and look
 
 Set `API_ON` to `"on"`, deploy again, then:
 
@@ -119,6 +134,8 @@ curl -s $API/v1/signup/verify -d '{"email": "you@your-domain.com", "code": "THE 
 for q in who company signals buyers; do curl -s "$API/v1/$q?website=a-company-you-know.com" -H "Authorization: Bearer THE KEY"; echo; done
 npx wrangler tail -c wrangler.prod.jsonc
 ```
+
+Then sign in to the MCP server like your users do: `claude mcp add --transport http sumora $API/mcp`, then `claude mcp login sumora`. It is at home at the address people type: tokens belong to `https://freeapi.your-domain.com/mcp`, so after a move to another domain everybody signs in again. No firewall rule or bot check may stand before `/mcp`, `/token`, `/register` and `/.well-known/`, because programs call them.
 
 The first question after a pause is slower, because the container has to wake up. Send one "leave me out" too, and see that the mail arrives.
 
@@ -149,7 +166,7 @@ $RUN "SELECT id FROM accounts a WHERE balance_micro <> COALESCE((SELECT SUM(delt
 ```
 
 - **Stop everything:** `API_ON` to `"off"` and deploy. "Leave me out", signing in to an account that exists, deleting it, and messages about payments keep working.
-- **Go back:** `npx wrangler rollback -c wrangler.prod.jsonc`. The database does not go back with it: a version from before `0002_limits.sql` cannot send codes any more.
+- **Go back:** `npx wrangler rollback -c wrangler.prod.jsonc`. The database does not go back with it: a version from before `0002_limits.sql` cannot send codes any more. A version from before `0003_apps.sql` does not know connected apps: if somebody deletes their account there, their app stays in the database and its tokens work again after the next deploy. So end all apps right after going back, everybody signs in again later: `$RUN "DELETE FROM apps; DELETE FROM app_tokens; DELETE FROM app_codes"`.
 - **New list of throw-away mail domains:** `npm run throwaway`, look at the change, deploy.
-- **Cron:** every 5 minutes stuck reservations are given back; every hour old answers, logs, codes and sessions are deleted. "Leave me out" sends 30 mails a day at most. What is above that comes as one list after midnight UTC.
+- **Cron:** every 5 minutes stuck reservations are given back; every hour old answers, logs, codes, sessions and apps that nobody used for 60 days are deleted. "Leave me out" sends 30 mails a day at most. What is above that comes as one list after midnight UTC.
 - **A new version with a new file in `migrations/`:** apply the migrations first, then deploy at once.

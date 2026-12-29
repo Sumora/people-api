@@ -15,6 +15,8 @@ export interface Kind<A> {
   /** Where the finder answers it. */
   path: "/find" | "/company" | "/signals" | "/buyers";
   price: "PRICE_WHO_MICRO" | "PRICE_COMPANY_MICRO" | "PRICE_SIGNALS_MICRO" | "PRICE_BUYERS_MICRO";
+  /** Its price where that var is missing, as after a deploy with an older config: a new question must not break the pages of the others. */
+  usualPrice?: string;
   /** The most that one question may cost us. Taken out of the pool before, settled after. */
   worstMicro: number;
   /** The same for our model alone, where it is more than RULES.modelWorstMicro. */

@@ -17,7 +17,7 @@ export async function forget(env: Env): Promise<void> {
   const now = Date.now();
   const { DB } = env;
   await DB.batch([
-    ...["answers", "codes", "sessions", "counters"].map((t) => DB.prepare(`DELETE FROM ${t} WHERE expires_at <= ?1`).bind(now)),
+    ...["answers", "codes", "sessions", "counters", "apps", "app_tokens", "app_codes"].map((t) => DB.prepare(`DELETE FROM ${t} WHERE expires_at <= ?1`).bind(now)),
     DB.prepare("DELETE FROM questions WHERE created_at < ?1").bind(now - RULES.keepLogDays * DAY),
     DB.prepare("DELETE FROM purchases WHERE state = 'open' AND created_at < ?1").bind(now - RULES.keepOpenCheckoutDays * DAY),
     DB.prepare("DELETE FROM idempotency WHERE created_at < ?1").bind(now - DAY),

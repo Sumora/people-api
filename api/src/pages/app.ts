@@ -2,6 +2,7 @@ import { accountInfo, callerBySession, lastQuestions, listKeys } from "../accoun
 import { RULES, type Ctx } from "../env";
 import { html } from "../html";
 import type { KindName } from "../kinds";
+import { listApps } from "../oauth";
 import { listPurchases } from "../shop";
 import { WORDS, numbers } from "../words";
 import { board } from "./ask";
@@ -15,7 +16,7 @@ export async function app(c: Ctx): Promise<Response> {
   const by = await callerBySession(c);
   if (!by) return new Response(null, { status: 303, headers: { location: "/start", "cache-control": "no-store" } });
   const n = numbers(c.env);
-  const [bought, me, keys, asked] = await Promise.all([listPurchases(c.env, by.accountId), accountInfo(c.env, by.accountId), listKeys(c.env, by.accountId), lastQuestions(c.env, by.accountId)]);
+  const [bought, me, keys, asked, apps] = await Promise.all([listPurchases(c.env, by.accountId), accountInfo(c.env, by.accountId), listKeys(c.env, by.accountId), lastQuestions(c.env, by.accountId), listApps(c.env, by.accountId)]);
   return page(c, {
     title: "Your account | Sumora Free API",
     here: "/app",
@@ -54,6 +55,18 @@ ${pill(html`<input id="key-name" name="name" type="text" maxlength="60" placehol
 </div>
 </section>
 
+<section class="sec" aria-labelledby="apps-title">
+<div class="w">
+<h2 id="apps-title" tabindex="-1">Connected apps</h2>
+<p class="sub">Add <code>${c.url.origin}/mcp</code> in Claude, ChatGPT or Cursor and sign in, without a key. <a href="/docs#agents">How</a></p>
+<ul class="keys" id="apps">
+${apps.map((a) => html`<li data-id="${a.id}"><strong>${a.name}</strong>${a.place !== a.name && html`<span>${a.place}</span>`}<span>since ${day(a.created_at)}</span><button type="button" class="link" data-delete aria-label="Disconnect ${a.name}">Disconnect</button></li>`)}
+</ul>
+<p class="fine" id="no-apps"${apps.length > 0 && html` hidden`}>No app is connected yet.</p>
+<p id="app-say" class="say" role="alert"></p>
+</div>
+</section>
+
 ${n.packs.length > 0 && html`<section class="sec" aria-labelledby="buy">
 <div class="w">
 <h2 id="buy">Buy credit</h2>
@@ -75,7 +88,7 @@ ${asked.map((q) => html`<tr role="row"><th role="rowheader" scope="row">${q.webs
 ${fold("Use your own search key", html`<p>Have an account at a search service? Send its key with your question. When your key paid for the search, an answer costs ${n.ownPrice}, and you do not wait for the free daily searches.</p>
 ${ownSearch(c)}
 <p>We use it for this one question and do not store it. <a href="/docs#own-search">How it works</a></p>`, "own-key")}
-${fold("Delete my account", html`<p>Your address, keys, questions and credit are deleted at once and cannot come back. One thing stays: a scrambled fingerprint of your address, so that nobody gets the free credit twice. A new account with this address starts at $0. In the backup of our database the rest is still there for up to 30 days, and then gone too.</p>
+${fold("Delete my account", html`<p>Your address, keys, connected apps, questions and credit are deleted at once and cannot come back. One thing stays: a scrambled fingerprint of your address, so that nobody gets the free credit twice. A new account with this address starts at $0. In the backup of our database the rest is still there for up to 30 days, and then gone too.</p>
 <p><button type="button" class="link bad" id="delete-account">Delete my account</button></p>`, "leave")}
 </div>
 <dialog id="sure" aria-labelledby="sure-title"><h2 id="sure-title">Delete everything?</h2><p class="sub">All your keys stop working at once, and <span id="sure-left">${dollars(me.credit_left_usd)}</span> of credit is lost, also credit you bought.</p><p class="say" id="sure-say" role="alert"></p><p class="act"><button type="button" class="btn bad" id="sure-yes">Yes, delete everything</button><button type="button" class="btn dark" id="sure-no" autofocus>No, keep it</button></p></dialog>

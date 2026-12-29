@@ -2,7 +2,7 @@ import { DAY, MINUTE, RULES, providers, usd, usdToMicro, whole, type Ctx, type E
 import { sha256 } from "./crypto";
 import { askFinder, type Bill } from "./finder";
 import { ApiError, bad } from "./http";
-import { KINDS, countsAs, type AnyKind, type Fields, type KindName } from "./kinds";
+import { KINDS, countsAs, priceOf, type AnyKind, type Fields, type KindName } from "./kinds";
 import { blocksFor } from "./leftout";
 import { giveBack, take, takeAll } from "./limits";
 import { reserve, settle, settlePot, settlePurse, takeFromPot, takeFromPurse } from "./money";
@@ -102,7 +102,7 @@ export async function askAsGuest(c: Ctx, q: Question): Promise<Omit<Answer, "cha
 async function run(c: Ctx, accountId: string, q: Question): Promise<Done> {
   const { env } = c;
   const start = Date.now();
-  const price = whole(env[q.kind.price], q.kind.price);
+  const price = priceOf(env, q.kind);
   const low = q.search ? whole(env.OWN_KEY_PRICE_MICRO, "OWN_KEY_PRICE_MICRO") : price;
   // Where each thing in an answer has its price, enough for the most of them is held, or what is left, if that is enough for one.
   const held = await reserve(env, accountId, c.id, price * (q.kind.most ?? 1), Math.min(price, low));

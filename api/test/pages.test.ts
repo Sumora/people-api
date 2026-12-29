@@ -73,6 +73,8 @@ describe("openapi.json", () => {
     fits("DELETE", "/v1/keys/{id}", await call("DELETE", `/v1/keys/${made.body.id}`, { headers: bearer(key) }));
     fits("DELETE", "/v1/keys/{id}", await call("DELETE", `/v1/keys/${made.body.id}`, { headers: { cookie, ...web } }));
     fits("DELETE", "/v1/keys/{id}", await call("DELETE", `/v1/keys/${made.body.id}`, { headers: { cookie, ...web } }));
+    fits("DELETE", "/v1/apps/{id}", await call("DELETE", "/v1/apps/x", { headers: bearer(key) }));
+    fits("DELETE", "/v1/apps/{id}", await call("DELETE", "/v1/apps/x", { headers: { cookie, ...web } }));
     fits("POST", "/v1/remove", await call("POST", "/v1/remove", { body: { website: "acme.com", name: "Ann Lee", email: "a@example.org" } }));
     fits("POST", "/v1/remove", await call("POST", "/v1/remove", { body: {} }));
     fits("POST", "/v1/buy", await call("POST", "/v1/buy", { body: { pack: "10" }, headers: bearer(key), env: SHOP }));
@@ -102,6 +104,17 @@ describe("pages", () => {
       expect(r.text.match(/<h1/g), p).toHaveLength(1);
       expect(r.text).not.toMatch(/undefined|\[object|null</);
     }
+  });
+
+  it("tell the short way first: add the address and sign in", async () => {
+    for (const p of ["/docs", "/llms.txt", "/start"]) {
+      const { text } = await call("GET", p);
+      expect(text, p).toContain(`claude mcp add --transport http sumora ${HOME}/mcp`);
+      expect(text, p).toContain("codex mcp login sumora");
+    }
+    const { text } = await call("GET", "/docs");
+    expect(text.indexOf("You need no key")).toBeLessThan(text.indexOf('id="with-key"'));
+    expect(text).toContain('http_headers = { Authorization = "Bearer YOUR_KEY" }');
   });
 
   it("give a picture to whoever shares a public page, and none for the others", async () => {

@@ -161,12 +161,12 @@ export const openapi = (env: Env, origin: string) => ({
         operationId: "verify",
         summary: "Turn the code into a key",
         security: [],
-        requestBody: body(object({ email: { type: "string", format: "email" }, code: text("The six digits.", "123456") })),
+        requestBody: body(object({ email: { type: "string", format: "email" }, code: text("The six digits.", "123456"), key: { type: "boolean", description: "Only on our own page: false = sign in and make no key." } }, ["key"])),
         responses: {
           200: answer(
             "Your key, shown this one time.",
             object({
-              api_key: maybe("Your new key. Null only on our own page, for somebody who has a key already."),
+              api_key: maybe("Your new key. Null only on our own page, for somebody who has a key already or wants none."),
               credit_usd: money("Credit left."),
               new_account: { type: "boolean" },
             }),
@@ -217,6 +217,16 @@ export const openapi = (env: Env, origin: string) => ({
         summary: "Delete a key. It stops working at once.",
         description: "Somebody signed in at /app can delete any of their keys. A key can delete only itself.",
         security: [...session, { session: [] }],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: { 200: answer("Gone.", object({ deleted: { const: true } })), ...errors(401, 403, 404) },
+      },
+    },
+    "/v1/apps/{id}": {
+      delete: {
+        operationId: "disconnectApp",
+        summary: "Disconnect an app that somebody signed in to. It is out at once.",
+        description: "Only for somebody signed in at /app. An API key is not enough.",
+        security: [{ session: [] }],
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
         responses: { 200: answer("Gone.", object({ deleted: { const: true } })), ...errors(401, 403, 404) },
       },

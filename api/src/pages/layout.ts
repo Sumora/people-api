@@ -12,6 +12,8 @@ export interface Page {
   scripts?: string[];
   /** Not for search engines and not for shared copies. */
   own?: boolean;
+  /** Only the sign above and the two rules below, for a page that asks one thing. */
+  bare?: boolean;
   status?: number;
 }
 
@@ -51,15 +53,15 @@ ${(p.scripts ?? ["common.js"]).map((s) => html`<script type="module" src="/stati
 <a class="skip" href="#main">Skip to the content</a>
 <header class="bar">
 <a class="brand" href="/">${LOGO}<span>Sumora <b>Free API</b></span></a>
-<nav aria-label="Main"><a href="${TEST}">Benchmark</a>${link("/docs", "Docs")}<a href="${c.env.REPO_URL}">GitHub</a></nav>
-${p.here === "/app" ? html`<button class="btn dark s" id="signout" type="button">Sign out</button>` : html`<a class="btn dark s" href="${p.here === "/start" ? "/app" : "/start"}">${p.here === "/start" ? "Your account" : "Get a free key"}</a>`}
+${!p.bare && html`<nav aria-label="Main"><a href="${TEST}">Benchmark</a>${link("/docs", "Docs")}<a href="${c.env.REPO_URL}">GitHub</a></nav>
+${p.here === "/app" ? html`<button class="btn dark s" id="signout" type="button">Sign out</button>` : html`<a class="btn dark s" href="${p.here === "/start" ? "/app" : "/start"}">${p.here === "/start" ? "Your account" : "Get a free key"}</a>`}`}
 </header>
 <main id="main">
 ${p.body}
 </main>
 <footer class="foot">
 <span>Made by <a href="${HOME}">Sumora</a> in India</span>
-${FOOT(c).map(([text, href]) => link(href, text))}
+${FOOT(c).filter(([, href]) => !p.bare || ["/terms", "/privacy"].includes(href)).map(([text, href]) => link(href, text))}
 </footer>
 </body>
 </html>`;
@@ -82,19 +84,27 @@ export const terminal = (label: string, code: Html | string) => html`<div class=
 /** The one line that hands all of this to an agent. */
 export const forAgent = (origin: string) => html`<div class="code says" data-copy><pre tabindex="0" aria-label="A line for your agent"><code>Read ${origin}/llms.txt and set it up for me</code></pre></div>`;
 
+/** A page for an error. `again` is one of our own addresses, where to start once more. */
 export const problem = (c: Ctx, e: ApiError): Response =>
   page(c, {
     title: `${e.status === 404 ? "Nothing here" : "That did not work"} | ${PRODUCT}`,
     own: true,
     status: e.status,
-    body: html`<section class="top"><div class="w"><h1>${e.status === 404 ? "There is nothing here" : "That did not work"}</h1><p class="sub">${e.message}</p><p class="act"><a class="btn" href="/">To the front page</a><a class="link" href="/docs">Read the docs</a></p></div></section>`,
+    body: html`<section class="top"><div class="w"><h1>${e.status === 404 ? "There is nothing here" : "That did not work"}</h1><p class="sub">${e.message}</p><p class="act"><a class="btn" href="${typeof e.more.again === "string" ? e.more.again : "/"}">${e.more.again ? "Try again" : "To the front page"}</a><a class="link" href="/docs">Read the docs</a></p></div></section>`,
   });
 
 const KEY = html`<span data-key>YOUR_KEY</span>`;
 /** The script puts another question here when somebody picks one. */
 const QUESTION = html`<span data-question>who?website=acme.com</span>`;
 
-const ALL = html`One line, all four questions: your agent picks the right one.`;
+const NO_KEY = html`You need no key.`;
+
+/** What to press after the line was added, in the words of the makers. */
+const THEN = {
+  claude: html`Then type <code>/mcp</code> in Claude Code, pick sumora and sign in. ${NO_KEY}`,
+  codex: html`It opens the sign-in page. If not, run <code>codex mcp login sumora</code>. ${NO_KEY}`,
+  cursor: html`Goes into <code>~/.cursor/mcp.json</code>. Then sign in when Cursor asks for it. ${NO_KEY}`,
+};
 
 /** The ready lines on /start and /docs. The script puts the real key in; it is never part of the page. */
 export function snippets(origin: string): { id: string; title: string; note?: Html; code: Html }[] {
@@ -120,36 +130,33 @@ print(json.load(urllib.request.urlopen(ask)))`,
 });
 console.log(await res.json());`,
     },
-    {
-      id: "claude",
-      title: "Claude Code",
-      note: ALL,
-      code: html`claude mcp add --transport http sumora ${origin}/mcp \\
-  --header "Authorization: Bearer ${KEY}"`,
-    },
-    {
-      id: "codex",
-      title: "Codex",
-      note: html`Goes into <code>~/.codex/config.toml</code>. ${ALL}`,
-      code: html`[mcp_servers.sumora]
+    { id: "claude", title: "Claude Code", note: THEN.claude, code: html`claude mcp add --transport http sumora ${origin}/mcp` },
+    { id: "codex", title: "Codex", note: THEN.codex, code: html`codex mcp add sumora --url ${origin}/mcp` },
+    { id: "cursor", title: "Cursor", note: THEN.cursor, code: html`{
+  "mcpServers": {
+    "sumora": { "url": "${origin}/mcp" }
+  }
+}` },
+  ];
+}
+
+/** The MCP server with a key instead of signing in, for servers and scripts where nobody can press Allow. */
+export const withKey = (origin: string): Html => html`<h3>Claude Code</h3>
+${terminal("Claude Code with a key", html`claude mcp add --transport http sumora ${origin}/mcp \\
+  --header "Authorization: Bearer YOUR_KEY"`)}
+<h3>Codex, in <code>~/.codex/config.toml</code></h3>
+${terminal("Codex with a key", html`[mcp_servers.sumora]
 url = "${origin}/mcp"
-http_headers = { Authorization = "Bearer ${KEY}" }`,
-    },
-    {
-      id: "cursor",
-      title: "Cursor",
-      note: html`Goes into <code>~/.cursor/mcp.json</code>. ${ALL}`,
-      code: html`{
+http_headers = { Authorization = "Bearer YOUR_KEY" }`)}
+<h3>Cursor, in <code>~/.cursor/mcp.json</code></h3>
+${terminal("Cursor with a key", html`{
   "mcpServers": {
     "sumora": {
       "url": "${origin}/mcp",
-      "headers": { "Authorization": "Bearer ${KEY}" }
+      "headers": { "Authorization": "Bearer YOUR_KEY" }
     }
   }
-}`,
-    },
-  ];
-}
+}`)}`;
 
 /** A question whose web search the caller pays for. */
 export const ownSearch = (c: Ctx): Html => terminal("Ask with your own search key", html`curl "${c.url.origin}/v1/who?website=acme.com" \\

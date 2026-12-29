@@ -13,6 +13,14 @@ const leaveOut = (name: string, website: string) => call("POST", "/v1/remove", {
 const roomy = { ACCOUNT_POOL_USD_PER_DAY: "2", POOL_USD_PER_DAY: "100" };
 
 describe("/v1/buyers", () => {
+  it("costs half a cent for each company where its price is missing, and breaks nothing", async () => {
+    const { key } = await join();
+    const o = { env: { PRICE_BUYERS_MICRO: undefined } };
+    expect((await askFor("buyers", key, "acme.com", o)).body.charged_usd).toBe(0.01);
+    for (const page of ["/", "/docs", "/llms.txt", "/openapi.json"]) expect((await call("GET", page, o)).status, page).toBe(200);
+    expect((await call("GET", "/v1/account", { ...o, headers: bearer(key) })).body.prices_usd.buyers).toBe(0.005);
+  });
+
   it("names companies with day, reason and proof, and takes half a cent for each", async () => {
     const { key } = await join();
     const r = await askFor("buyers", key);

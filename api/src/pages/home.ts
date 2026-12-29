@@ -52,7 +52,7 @@ ${fold("What does it not do?", html`<p>It gives you no private e-mail addresses 
 <p>It is wrong now and then. That is why every answer comes with its source and says how sure it is, and why we <a href="https://trysumora.com/benchmark">test it in public</a>.</p>`)}
 ${fold("I am the person in an answer. Can I be left out?", html`<p>Yes. <a href="/remove">We take you out at once</a>.</p>`)}
 ${fold("Is it open source?", html`<p>Yes. The finder, this API and these pages are <a href="${c.env.REPO_URL}">on GitHub</a> under the MIT licence. Run it on your own account, with your own keys, for as many questions as you like.</p>`)}
-${fold("Can my coding agent use it?", html`<p>Yes. Paste this into Claude Code, Codex, Cursor or any other agent:</p>
+${fold("Can my coding agent use it?", html`<p>Yes. Add <code>${o}/mcp</code> in Claude, ChatGPT, Cursor or another app and <a href="/docs#agents">sign in there</a>. Or paste this into Claude Code, Codex, Cursor or any other agent:</p>
 ${forAgent(o)}`)}
 </div>
 </section>`,

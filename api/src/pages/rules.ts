@@ -1,4 +1,5 @@
 import { DAY, RULES, type Ctx } from "../env";
+import { hasGoogle } from "../google";
 import { html } from "../html";
 import { KINDS } from "../kinds";
 import { NAMES, NETWORKS, WORDS, numbers } from "../words";
@@ -35,7 +36,7 @@ export function terms(c: Ctx): Response {
 ${n.packs.length > 0 && html`<p>You can buy more credit in packs. Each is paid once, there is no subscription. The seller is Dodo Payments, who takes the payment, adds the tax and sends the invoice. Credit is there as soon as Dodo tells us that you paid. It does not run out with time and it belongs to your account.</p>
 <p>Changed your mind? Within 14 days of buying you get back the money for the credit you have not used. Write to us. If money goes back to you, the credit for it goes too. If you delete your account, the credit in it is lost, so ask for your money first.</p>`}
 <h2>Your key and your account</h2>
-<p>Keep your key to yourself. What is asked with it counts as asked by you. We can stop a key or an account that breaks these rules. You can delete your account at any time <a href="/app">on its page</a>.</p>
+<p>Keep your key to yourself. What is asked with it, or by an app that you connected, counts as asked by you. We can stop a key or an account that breaks these rules. You can delete your account at any time <a href="/app">on its page</a>.</p>
 <h2>The code</h2>
 <p>The source code has its own licence, MIT, and may be used for whatever that allows. These terms are about the answers that our server gives. If you run it yourself, they are not about you, but the law still is.</p>
 <h2>Changes</h2>
@@ -69,11 +70,13 @@ export function privacy(c: Ctx): Response {
 <tr role="row"><td role="cell">Your e-mail address</td><td role="cell">To send you codes</td><td role="cell">Until you delete your account</td></tr>
 <tr role="row"><td role="cell">A scrambled fingerprint of your address</td><td role="cell">So that the free credit is given once</td><td role="cell">Also after that, as long as there is free credit</td></tr>
 <tr role="row"><td role="cell">Your keys, scrambled, with the last 4 letters</td><td role="cell">To know that it is you</td><td role="cell">Until you delete them</td></tr>
+<tr role="row"><td role="cell">The apps you connected: name, website and time. Their access only scrambled.</td><td role="cell">To know that it is you, and to show them to you</td><td role="cell">Until you disconnect them, or ${RULES.appDays} days after the last use</td></tr>
 <tr role="row"><td role="cell">Your questions: time, website, which question, found or not, price. Never the answer.</td><td role="cell">To show them to you</td><td role="cell">${RULES.keepLogDays} days</td></tr>
 <tr role="row"><td role="cell">What your credit was spent on: time and amount only</td><td role="cell">To get your credit right</td><td role="cell">Until you delete your account</td></tr>
 ${n.packs.length > 0 && html`<tr role="row"><td role="cell">What you bought: pack, price, time and the number of the payment. Never your card.</td><td role="cell">To add the credit, and for refunds</td><td role="cell">Until you delete your account</td></tr>`}
 <tr role="row"><td role="cell">An answer you asked for with an Idempotency-Key</td><td role="cell">To give it to you again</td><td role="cell">24 hours</td></tr>
-<tr role="row"><td role="cell">A sign-in cookie, only this one</td><td role="cell">To keep you signed in</td><td role="cell">${RULES.sessionDays} days</td></tr>
+<tr role="row"><td role="cell">A sign-in cookie${hasGoogle(c.env) ? "" : ", only this one"}</td><td role="cell">To keep you signed in</td><td role="cell">${RULES.sessionDays} days</td></tr>
+${hasGoogle(c.env) && html`<tr role="row"><td role="cell">A second cookie while you sign in with Google</td><td role="cell">So that nobody else can finish it for you</td><td role="cell">${RULES.allowMinutes} minutes at most</td></tr>`}
 <tr role="row"><td role="cell">Your network address, scrambled anew each day</td><td role="cell">To stop people who make many accounts, and to count the questions asked without one</td><td role="cell">About a day</td></tr>
 </tbody></table>
 <p>What is too old is deleted every hour. Our database has a backup, so that an accident does not lose everything: what was deleted is still in there for up to 30 days, and then gone from there too.</p>
@@ -83,7 +86,7 @@ ${n.packs.length > 0 && html`<tr role="row"><td role="cell">What you bought: pac
 <p>We keep a scrambled fingerprint of website and name, for as long as the service runs, because without it we could not leave you out. Your message itself comes to us as a mail. On a day with very many of them it waits in our database until the next day, goes to us together with the others, and is deleted there.</p>
 
 <h2>Who else sees something</h2>
-<p>Cloudflare runs our servers. Resend sends our mails.${n.packs.length > 0 && html` Dodo Payments sells the credit packs: it gets your e-mail address from us and your payment details from you, and it keeps invoices as long as the law wants, also after you delete your account here.`} A web search service and a language model get the question about the company, but never who asked it. These companies also work outside your country. We sell nothing to anybody.</p>
+<p>Cloudflare runs our servers. Resend sends our mails.${hasGoogle(c.env) && " If you press “Continue with Google”, Google learns that you sign in here and tells us your e-mail address. We use nothing else of what it says."} An app that you connect gets the answers to what it asks, never your e-mail address.${n.packs.length > 0 && html` Dodo Payments sells the credit packs: it gets your e-mail address from us and your payment details from you, and it keeps invoices as long as the law wants, also after you delete your account here.`} A web search service and a language model get the question about the company, but never who asked it. These companies also work outside your country. We sell nothing to anybody.</p>
 </article></div>`,
   });
 }
