@@ -262,8 +262,9 @@ _ALREADY = re.compile(
 )
 
 
-def published(sheet: Sheet, url: str) -> date | None:
-    """The day an article came out, as its page says. Where the page says two, the older one: a new day on an old story is no news."""
+def published(sheet: Sheet, url: str, loose: bool = True) -> date | None:
+    """The day an article came out, as its page says. Where the page says two, the older one: a new day on an old story is no news. Any other time that stands
+    on the page counts only when we are `loose`: on a page of others it may belong to something else."""
     said = [given(thing.get("datePublished")) for thing in things(sheet) if _ARTICLE.search(kind(thing))]
     said += [given(sheet.about[name]) for name in _META if sheet.about.get(name)]
     known = [day for day in said if day]
@@ -275,7 +276,27 @@ def published(sheet: Sheet, url: str) -> date | None:
         return seen
     if found := re.search(r"/(20\d\d)/(\d{1,2})/(\d{1,2})(?:/|$)", urlsplit(url).path):
         return given(f"{found[1]}-{int(found[2]):02}-{int(found[3]):02}")
-    return given(sheet.about.get("time"))
+    return given(sheet.about.get("time")) if loose else None
+
+
+def day_of_article(text: str, url: str) -> date | None:
+    """The day that stands beside the main heading of a page or in its address, where a reader takes it for the day of the article."""
+    path = re.search(r"/(20\d\d)/(\d{1,2})/(\d{1,2})(?:/|$)", urlsplit(url).path)
+    return _beside_the_heading(read(text), url) or (
+        given(f"{path[1]}-{int(path[2]):02}-{int(path[3]):02}") if path else None
+    )
+
+
+_PAID = re.compile(
+    r">\s*(?:sponsored(?: content| post)?|advertorial|advertisement feature|advertising feature|paid (?:content|post|partnership)|partner content|brand(?:ed)? content)\s*<",
+    re.I,
+)
+
+
+def is_paid_for(text: str) -> bool:
+    """An advertisement in the dress of an article? The label stands near its main heading; further away it belongs to the advertisements beside it."""
+    at = max(0, text.lower().find("<h1"))
+    return bool(_PAID.search(text[max(0, at - 2_000) : at + 2_000]))
 
 
 #: Here the article ends, and the page shows what else it has.
@@ -341,11 +362,11 @@ def _beside_the_heading(sheet: Sheet, url: str) -> date | None:
     )  # a byline, no sentence
 
 
-def of_article(text: str, url: str, where: str = OWN, names: tuple[str, ...] = ()) -> Passage | None:
+def of_article(text: str, url: str, where: str = OWN, names: tuple[str, ...] = (), far: bool = False) -> Passage | None:
     """The article on this page, or None when its page does not say when it came out. Of another website's article only what stands around the company's name,
-    and none of a guide."""
+    and none of a guide. The name has to stand at its beginning, or with `far` anywhere in it."""
     sheet = read(text)
-    day = published(sheet, url)
+    day = published(sheet, url, loose=where == OWN)
     if not day or (where == WEB and is_guide(sheet)):
         return None
     title, lines = headline(sheet), body(sheet)
@@ -356,7 +377,7 @@ def of_article(text: str, url: str, where: str = OWN, names: tuple[str, ...] = (
         day = min([day, *earlier])
     before: list[str] = []
     if names:
-        beginning = flat(f"{title} {sheet.about.get('title', '')} {' '.join(lines)[:500]}")
+        beginning = flat(f"{title} {sheet.about.get('title', '')} {' '.join(lines)[: None if far else 500]}")
         if not any(flat(name) in beginning for name in names):
             return None  # its name comes up somewhere below: the article is about something else
         before = earlier_days(lines, day)

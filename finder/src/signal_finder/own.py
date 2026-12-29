@@ -29,6 +29,8 @@ _NEWS = {
     40: "insights magazine magazin journal stories articles artikel articole media events evenementen veranstaltungen",
 }
 _SOUNDS = {word: worth for worth, words in _NEWS.items() for word in words.split()}
+#: The last word of the address of a page that lists news, and is no article itself.
+LISTS = frozenset(_SOUNDS)
 _JOBS = set(
     [
         "careers",

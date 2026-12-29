@@ -17,7 +17,7 @@ from people_finder.search import Search
 from signal_finder import Finder, NotAWebsite, own, passages, question, web
 from signal_finder import finder as f
 from signal_finder import jobs as j
-from signal_finder.days import given, named, today, window
+from signal_finder.days import given, named, recalled, today, window
 from signal_finder.passages import OWN, WEB, Passage, of_article, of_feed, of_list
 
 NOW = today()
@@ -307,7 +307,10 @@ def test_what_stands_there_is_believed():
         ({"proof": "has closed all of its plants in Leeds this week"}, "stands in none"),
         ({"proof": "Leeds"}, "stands in none"),
         ({"what": "Acme opened a second plant in Leeds with 400 people."}, "the number 400"),
-        ({"what": "Bolt opened a second plant in Leeds with 40 people."}, "somebody else"),
+        ({"what": "Bolt opened a second plant in Leeds with 40 people.", "who": "Bolt"}, "somebody else"),
+        ({"what": "Acme scheduled its results of the fourth quarter for January."}, "only says when"),
+        ({"what": "Acme schaart zich bij de beste bedrijven in het rapport."}, "not told in English"),
+        ({"what": "アクメはリーズに40人の第2工場を開設しました"}, "not told in English"),
         ({"company": "another"}, "another company"),
         ({"time": "again"}, "not new"),
         ({"weight": "low"}, "nobody"),
@@ -334,6 +337,12 @@ def test_a_page_that_names_an_earlier_day_itself():
     text = f"Acme has opened a second plant in Leeds with 40 people. It was announced on {said(ago(12))}."
     assert "public since" in checked(event(first=ago(12).isoformat()), told(text, **paper)).no
     assert not checked(event(first=ago(12).isoformat()), told(**paper)).no  # a day that stands nowhere proves nothing
+
+
+def test_a_fair_in_january_told_in_december_is_soon():
+    assert recalled("Meet us in York from January 17 to 20.", date(2026, 12, 18)) == []
+    assert recalled("On December 3 we moved.", date(2026, 12, 18)) == [date(2026, 12, 3)]
+    assert recalled("On October 3 we moved.", date(2026, 1, 18)) == [date(2025, 10, 3)]
 
 
 def test_which_pages_tell_the_very_same():
@@ -392,6 +401,25 @@ def test_the_same_thing_told_twice_but_not_two_orders_of_another_size():
         for size in (22, 37)
     ]
     assert not any(one.no for one in orders) and not question.alike(*orders)
+
+
+def test_a_proof_in_a_language_without_spaces():
+    text = "株式会社アクメは12月22日、リーズに40人が働く第2工場を開設しました。"
+    page = told(text, title="第2工場を開設", where=WEB, url="https://paper.example/x")
+    assert not checked(event(proof="リーズに40人が働く第2工場を開設しました"), page).no
+    assert "stands in none" in checked(event(proof="ヨークに新しい工場を開設しました"), page).no
+
+
+def test_a_prize_that_it_gives_is_the_news_of_the_winner():
+    text = "Bolt receives the garden prize of Acme for the best shed in Leeds."
+    one = event(kind="award", what="Bolt received the garden prize of Acme.", proof="Bolt receives the garden prize")
+    assert "somebody else" in checked({**one, "who": "Acme"}, told(text)).no
+
+
+def test_of_several_people_each_has_to_lead():
+    text = "Acme gave its prize in Leeds to Ann Lee and Bob Ray."
+    one = event(kind="award", what="Acme gave its prize to Ann Lee in Leeds.", person="Ann Lee, Bob Ray")
+    assert "leading job" in checked({**one, "proof": "gave its prize in Leeds to Ann Lee"}, told(text)).no
 
 
 def test_no_em_dash_reaches_a_customer():
@@ -467,6 +495,59 @@ def test_which_results_are_worth_opening():
     assert [one.url for one in good] == ["https://acme.com/news/plant", "https://a.example/news", "https://d.example/x"]
 
 
+def test_which_results_the_model_reads():
+    def found(url, title, text="Acme makes sheds in Leeds.", day=None):
+        return web.Found(url, title, text, day or ago(1))
+
+    since, until = window(7)
+    some = [
+        found("https://a.example/news", "Acme opens a second plant in Leeds"),
+        found("https://b.example/news", "Acme opens its second plant in Leeds today"),
+        found("https://c.example/news", "Acme opens second plant in Leeds, says paper"),  # the third of one story
+        found(
+            "https://ohio.example/x", "Acme buys rockets", "Acme of Ohio flies to the moon."
+        ),  # nothing shows that it is ours
+        found("https://d.example/x", "Town of sheds", "Bolt makes sheds in Leeds."),  # does not name it
+        found("https://e.example/x", "Acme buys a sawmill", day=ago(30)),
+        found("https://www.linkedin.com/company/acme", "Acme"),
+        found("https://f.example/companies/acme", "Acme"),
+        found("https://acme.com/", "Acme"),
+        found("https://acme.com/news/plant", "Our second plant"),
+    ]
+    good = web.worth_reading(some, its(), question.Known("Acme", town="Leeds"), ("Acme",), since, until, 10)
+    assert [one.url for one in good] == [
+        "https://acme.com/news/plant",
+        "https://a.example/news",
+        "https://b.example/news",
+    ]
+    long = found("https://ohio.example/x", "Acme Garden Company buys rockets", "It flies to the moon.")
+    assert web.worth_reading([long], its(), question.Known("Acme"), ("Acme Garden Company",), since, until, 10) == [
+        long
+    ]
+
+
+def test_a_name_that_an_address_has_written_as_one_word_is_found_in_a_text():
+    assert web.names_it("The Blue Shed Company grows", ("blueshedcompany",))
+    assert not web.names_it("A pineapple a day", ("apple",)) and not web.names_it("Bolt grows", ("Acme",))
+    assert web.is_ordinary(("Acme", "acme")) and not web.is_ordinary(("Acme", "Acme Garden Company"))
+
+
+def test_the_words_around_the_name():
+    text = f"{'The weather in the town was fine. ' * 20}Acme opened a plant. More of it."
+    assert "Acme opened a plant" in web.around(text, ("Acme",), 100) and web.around("Acme. x", ("Acme",), 4) == "Acme"
+    assert web.around("Nothing here", ("Acme",), 50) == "Nothing here"
+
+
+def test_some_services_are_told_what_we_are_after_and_what_to_leave_out(monkeypatch):
+    asked = {}
+    monkeypatch.setattr(post, "ask", lambda service, url, headers, body, *_, **__: asked.update({service: body}) or {})
+    for name in ("linkup", "keenable", "tavily"):
+        web.fresh(Search(name, "k"), "Acme news", ago(7), NOW, 30, "News about sheds")
+    assert "linkedin.com" in asked["linkup"]["excludeDomains"] and "fromDate" in asked["linkup"]
+    assert "linkedin.com" in asked["keenable"]["exclude_domains"]
+    assert asked["keenable"]["objective"] == "News about sheds" and "published_after" in asked["keenable"]
+
+
 @pytest.mark.parametrize(
     "name, word",
     [("linkup", "fromDate"), ("exa", "startPublishedDate"), ("keenable", "published_after"), ("tavily", "start_date")],
@@ -512,7 +593,8 @@ def test_gdelt_that_says_no_is_left_alone(monkeypatch):
 # The whole way.
 
 FRONT = (
-    '<html><head><title>Acme | Garden sheds</title><meta name="description" content="Garden sheds from Leeds"></head><body><h1>Acme</h1>'
+    '<html><head><title>Acme | Garden sheds</title><meta name="description" content="Garden sheds from Leeds">'
+    '<script type="application/ld+json">{"@type": "Organization", "name": "Acme", "address": {"addressLocality": "Leeds"}}</script></head><body><h1>Acme</h1>'
     '<p>Garden sheds since 1990</p><a href="/news">News</a> <a href="/careers">Careers</a></body></html>'
 )
 PLANT = "Acme has opened a second plant in Leeds with 40 people."
@@ -555,7 +637,17 @@ def asked(monkeypatch):
     return kept
 
 
-def finder(says=None, search=True, same=()):
+def look(company="same", happened="yes", earlier=""):
+    """What the second look says of every statement."""
+    return lambda user: {
+        "statements": [
+            {"statement": int(number), "company": company, "happened": happened, "earlier": earlier}
+            for number in re.findall(r"(?m)^Statement (\d+):", user)
+        ]
+    }
+
+
+def finder(says=None, search=True, same=(), looks=look()):  # noqa: B008
     """A model that knows Acme, and says of the first passage that has "second plant" in it that a plant was opened."""
 
     def answer(system, user):
@@ -570,6 +662,10 @@ def finder(says=None, search=True, same=()):
                 "country": "GB",
                 "land": "",
             }
+        if system == question.GUESSED:
+            return {"name": "Acme", "trade": "garden sheds", "town": "Leeds", "country": "GB"}
+        if system == question.LOOK:
+            return looks(user)
         if system == question.SAME:
             pages = [
                 int(number) for number, where in re.findall(r"\n\[(\d+)\] [^|\n]* \| (\S+) \|", user) if where in same
@@ -599,7 +695,7 @@ def test_its_own_news(pages, asked):
         and answer.searches == 1
         and answer.cost_usd > 0.005
     )
-    assert asked["words"] == ["Acme acme.com garden sheds announcement"]
+    assert asked["words"] == ["Acme acme.com news"]
 
 
 def test_the_shape_of_the_contract(pages, asked):
@@ -678,14 +774,14 @@ def test_a_board_that_cannot_be_read_gives_no_wrong_number(pages, asked, monkeyp
 def test_of_the_unit_of_a_group_only_the_jobs_in_its_own_land_count():
     run = f._Run("acme.ie", 7, FakeModel(None), None)
     jobs = [j.Job("Seller", "u", ago(1), place) for place in ("Dublin, Ireland", "Leeds", "Cork, Ireland")]
-    run.known = question.Known("Acme", town="Dublin")
+    run.known = run.unit = question.Known("Acme", town="Dublin")
     assert run._hiring(jobs, "p").what.startswith("Acme has 3 open jobs, all published")
-    run.known = question.Known("Acme Ireland", group="Acme", town="Dublin", land="Ireland")
+    run.known = run.unit = question.Known("Acme Ireland", group="Acme", town="Dublin", land="Ireland")
     assert run._hiring(jobs, "p") is None  # the board of the whole group
     assert run._hiring([jobs[0], jobs[2]], "p").what.startswith("Acme Ireland has 2 open jobs, all published")
-    run.known = question.Known("Acme UK", group="Acme", town="Leeds", land="United Kingdom")
+    run.known = run.unit = question.Known("Acme UK", group="Acme", town="Leeds", land="United Kingdom")
     assert run._hiring([jobs[1], j.Job("Seller", "u", ago(1), "Austin, United States")], "p") is None
-    run.known = question.Known("Acme Italy", group="Acme", town="Roma", land="Italy Italia")
+    run.known = run.unit = question.Known("Acme Italy", group="Acme", town="Roma", land="Italy Italia")
     assert run._hiring(jobs, "p") is None
 
 
@@ -708,34 +804,198 @@ def test_what_others_write_is_opened_and_has_to_mean_this_company(pages, asked):
     assert (one.source, one.sure, one.date) == ("https://paper.example/plant", "likely", ago(2).isoformat())
 
 
-def test_what_only_others_tell_is_looked_for_in_the_time_before(pages, asked):
+def by_a_paper(pages, asked, day=None, text=PLANT, url="https://paper.example/plant", **more):
+    """A page of others that tells of the plant, found and opened."""
+    asked["linkup"].append(result(url, text=text, **more))
+    pages[url] = article("Acme opens a second plant in Leeds", day or ago(2), text)
+
+
+@pytest.mark.parametrize(
+    "looks, given_out",
+    [
+        (look(), True),
+        (look(company="other"), False),
+        (look(company="open"), False),
+        (look(happened="no"), False),
+        (look(earlier="2026-03-03"), True),  # a day that its page does not name
+        (lambda _: None, False),  # nobody could look
+        (lambda _: {"statements": ["odd", {"statement": 7}]}, False),
+    ],
+)
+def test_what_only_others_tell_gets_a_second_look(pages, asked, looks, given_out):
+    by_a_paper(pages, asked)
+    answer = finder(looks=looks).find("acme.com")
+    assert bool(answer) is given_out and answer.searches == 1
+    assert [one.sure for one in answer.signals] == ["likely"] * given_out
+
+
+def test_the_second_look_finds_the_day_on_which_it_was_public_before(pages, asked):
+    before = f"It was first announced on {said(ago(40))}."
+    by_a_paper(pages, asked, text=f"{PLANT} {before}")
+    assert finder().find("acme.com")
+    assert not finder(looks=look(earlier=ago(40).isoformat())).find("acme.com")
+
+
+def test_what_it_tells_itself_needs_no_second_look(pages, asked):
     pages["https://acme.com/news"] = news(ago(3))
-    assert finder().find("acme.com").searches == 1  # its own page is enough
-    del pages["https://acme.com/news"]
-    asked["words"].clear()
-    asked["linkup"] = [result("https://paper.example/plant")]
-    pages["https://paper.example/plant"] = article("Acme opens a second plant in Leeds", ago(2), PLANT)
+    assert finder(looks=lambda _: None).find("acme.com").signals[0].sure == "sure"
+    vague = finder(lambda _: {"events": [event(passages=[1], what="The second plant in Leeds opened with 40 people.")]})
+    assert vague.find("acme.com").signals  # whose sentence begins with something else: looked at, and good
+    vague = finder(
+        vague.model.says and (lambda _: {"events": [event(what="The second plant opened.")]}), looks=look("other")
+    )
+    assert not vague.find("acme.com").signals
+
+
+def test_two_new_things_on_its_own_website_and_no_search_is_paid_for(pages, asked):
+    more = f'<li><h3><a href="/news/fair">Acme shows its sheds at the fair</a></h3><p>{said(ago(2))}</p><p>In York.</p></li></ul>'
+    pages["https://acme.com/news"] = news(ago(3)).replace("</ul>", more)
     answer = finder().find("acme.com")
-    assert answer.signals and answer.searches == 2 and asked["words"][1] == "Acme Leeds 40 second plant people"
-    old = finder(same=("b.example",))
-    asked["linkup"].append(result("https://b.example/x", day=ago(30)))
-    assert not old.find("acme.com").signals
+    assert answer.signals and answer.searches == 0 and asked["words"] == []
+    pages["https://acme.com/news"] = news(ago(3)).replace("</ul>", more.replace(said(ago(2)), said(ago(50))))
+    assert finder().find("acme.com").searches == 1  # one alone is not enough, and old ones do not count
 
 
-def test_where_nobody_could_look_it_is_left_out(pages, asked, monkeypatch):
-    asked["linkup"] = [result("https://paper.example/plant")]
-    pages["https://paper.example/plant"] = article("Acme opens a second plant in Leeds", ago(2), PLANT)
-    real = web.fresh
+def test_a_list_of_fairs_or_of_small_changes_does_not_spare_the_search():
+    run = f._Run("acme.com", 7, FakeModel(None), None)
+    run._is_enough([told(url=f"https://acme.com/events/{at}") for at in range(4)])
+    run._is_enough([told(url=f"https://acme.com/changelog/{at}") for at in range(4)])
+    assert not run.enough.done()
+    run._is_enough([told(url=f"https://acme.com/news/{at}") for at in range(2)])
+    assert run.enough.result(0) is True
 
-    def fresh(search, words, since, until, most):
-        if asked["words"]:  # the second one
-            search.trouble = "linkup gave no answer (HTTP 402)"
-            return []
-        return real(search, words, since, until, most)
 
-    monkeypatch.setattr(web, "fresh", fresh)
+def test_a_website_that_cannot_be_read_is_guessed_by_its_address(pages, asked):
+    del pages["https://acme.com/"]
+    by_a_paper(pages, asked)
     answer = finder().find("acme.com")
-    assert not answer and "402" in answer.trouble
+    assert answer.signals and answer.company == "Acme" and asked["words"] == ["Acme acme.com news"]
+    nobody = question.guessed(FakeModel(lambda *_: None), "blue-shed.com")
+    assert nobody.name == "Blue Shed" and not nobody.trade
+
+
+def test_no_search_for_a_name_that_nobody_knows_and_no_website_explains(pages, asked, monkeypatch):
+    del pages["https://acme.com/"]
+    monkeypatch.setattr(question, "guessed", lambda *_: question.Known("Acme"))
+    assert finder().find("acme.com").searches == 0 and asked["words"] == []
+
+
+@pytest.mark.parametrize(
+    "website, name, kept",
+    [
+        ("acme-sheds.com", "Acme Sheds", True),
+        ("grupoacme.es", "Acme Group", True),
+        ("acme.de", "Acme Gartenhaus", True),
+        ("gsc.com", "Garden Shed Company", True),
+        ("shedlogix.com", "Shed Mahindra", False),
+        ("acme.com", "Bolt", False),
+        ("acme.com", "", False),
+    ],
+)
+def test_a_guess_has_to_sound_like_the_address(website, name, kept):
+    says = {"name": name, "trade": "garden sheds", "town": "Leeds", "country": "GB"}
+    guess = question.guessed(FakeModel(lambda *_: says), website)
+    assert (guess.name == name and guess.town == "Leeds") if kept else (guess.name != name and not guess.trade)
+
+
+def test_its_own_front_page_knows_better_than_a_guess(pages, asked, monkeypatch):
+    monkeypatch.setattr(f, "NAME_SECONDS", 0.1)
+    pages["https://acme.com/"] = lambda: time.sleep(0.4) or FRONT
+
+    def guessed(*_):
+        time.sleep(0.8)
+        return question.Known("Bolt", trade="bank", town="Melbourne")
+
+    monkeypatch.setattr(question, "guessed", guessed)
+    answer = finder().find("acme.com")
+    assert answer.company == "Acme" and asked["words"] == ["Acme acme.com news"]
+
+
+def test_what_the_search_shows_from_the_time_before_is_no_news(pages, asked):
+    by_a_paper(pages, asked)
+    asked["linkup"].append(result("https://sooner.example/plant", day=ago(30)))
+    assert not finder(same=("sooner.example",)).find("acme.com")
+    assert finder().find("acme.com")  # the model says that it is another plant
+    asked["linkup"][1] = result("https://sooner.example/plant", "Acme wins a prize", day=ago(30), text="For its sheds.")
+    assert finder(same=("sooner.example",)).find("acme.com")  # and here it is the model that is wrong
+
+
+def test_the_search_looks_at_the_weeks_before_as_well(pages, asked, monkeypatch):
+    spans, real = [], web.fresh
+    monkeypatch.setattr(web, "fresh", lambda *a: spans.append((NOW - a[2]).days) or real(*a))
+    for days in (1, 7, 30):
+        finder().find("acme.com", days)
+    assert spans == [36, 42, 65]
+
+
+# The pages behind a result.
+
+
+def test_a_shut_page_counts_only_where_it_bears_its_day(pages, asked):
+    url = f"https://shut.example/{ago(2):%Y/%m/%d}/plant"
+    asked["linkup"] = [result("https://shut.example/plant")]
+    assert not finder().find("acme.com")
+    asked["linkup"] = [result(url)]
+    assert finder().find("acme.com").signals[0].source == url
+    asked["linkup"] = [result(url.replace(f"{ago(2):%Y/%m/%d}", f"{ago(2):%Y/%m}"))]  # only the month
+    assert not finder().find("acme.com", 1) and finder().find("acme.com", 30)
+    asked["linkup"] = [result(url.replace(f"{ago(2):%Y/%m/%d}", "2026/02/03"))]  # and the search says another day
+    assert not finder().find("acme.com")
+    asked["linkup"] = [result("https://shut.example/plant", text=f"{said(ago(2))}. {PLANT}")]
+    assert finder().find("acme.com")
+    asked["linkup"] = [
+        result("https://shut.example/plant", text=f"{said(ago(2))}. {PLANT} Planned since {said(ago(90))}.")
+    ]
+    assert not finder().find("acme.com")
+
+
+def test_two_shut_pages_of_the_same_days_are_likely(pages, asked):
+    asked["linkup"] = [result("https://shut.example/plant"), result("https://closed.example/plant", day=ago(3))]
+    [one] = finder().find("acme.com").signals
+    assert one.sure == "likely"
+    asked["linkup"][1]["publishedAt"] = str(
+        ago(7)
+    )  # days far from each other: one of them is wrong, and who knows which
+    assert not finder().find("acme.com")
+
+
+def test_where_its_page_is_shut_another_that_can_be_opened_is_shown(pages, asked):
+    asked["linkup"] = [result("https://shut.example/plant")]
+    by_a_paper(pages, asked, url="https://open.example/plant")
+    [one] = finder(lambda _: {"events": [event(passages=[1])]}).find("acme.com").signals
+    assert one.source == "https://open.example/plant"
+    pages["https://open.example/plant"] = article("Acme opens a second plant in Leeds", ago(90), PLANT)
+    assert not finder(lambda _: {"events": [event(passages=[1])]}).find("acme.com")  # and that one knows better
+
+
+@pytest.mark.parametrize(
+    "url, page, given_out",
+    [
+        ("https://paper.example/plant", article("Acme opens a second plant in Leeds", ago(2), PLANT), True),
+        ("https://paper.example/plant", article("Acme opens a second plant in Leeds", ago(200), PLANT), False),
+        ("https://paper.example/news", article("Acme opens a second plant in Leeds", ago(2), PLANT), False),  # a list
+        ("https://paper.example/en/", article("Acme opens a second plant in Leeds", ago(2), PLANT), False),  # a front page
+        ("https://paper.example/plant", article("Acme opens a second plant", ago(2), f"Sponsored content</p><p>{PLANT}"), False),
+        ("https://acme.com/sheds/plant", f"<html><body><h1>Our second plant</h1><p>{PLANT}</p><footer><time datetime='{ago(1)}'>x</time></footer></body></html>", False),
+    ],
+)  # fmt: skip
+def test_the_page_behind_a_result_has_to_prove_it(pages, asked, url, page, given_out):
+    asked["linkup"], pages[url] = [result(url)], page
+    assert bool(finder().find("acme.com")) is given_out
+
+
+def test_an_advertisement_beside_an_article_does_not_make_it_one():
+    page = f"<html><body><h1>Acme opens a plant</h1><p>{'More of it. ' * 300}</p><p>{{}}</p></body></html>"
+    assert not passages.is_paid_for(page.format("</p><span>Sponsored</span><p>"))
+    assert passages.is_paid_for(f"<div>Sponsored</div>{page}") and not passages.is_paid_for(
+        "<p>Acme sponsored a fair</p>"
+    )
+
+
+def test_a_page_with_a_new_day_whenever_it_is_asked_proves_none(pages, asked):
+    asked["linkup"] = [result("https://paper.example/plant", day=ago(6))]
+    pages["https://paper.example/plant"] = article("Acme opens a second plant in Leeds", NOW, PLANT)
+    assert not finder().find("acme.com")
 
 
 def test_an_address_without_a_website_costs_nothing(pages, asked, monkeypatch):
@@ -760,7 +1020,7 @@ def test_a_second_website_in_the_search_makes_it_sure(pages, asked):
     assert (one.source, one.sure) == ("https://paper.example/plant", "sure")
 
 
-def test_a_result_that_cannot_be_opened_counts_for_nothing(pages, asked):
+def test_a_result_that_cannot_be_opened_and_bears_no_day_counts_for_nothing(pages, asked):
     asked["linkup"] = [result("https://paper.example/plant")]
     assert not finder().find("acme.com")
 
@@ -867,20 +1127,22 @@ def test_what_is_no_website():
 
 @pytest.mark.parametrize(
     "kind, given_out",
-    [("acquisition", True), ("customer", True), ("launch", False), ("partnership", False), ("other", False)],
+    [
+        ("acquisition", True),
+        ("customer", True),
+        ("launch", False),
+        ("partnership", True),
+        ("award", False),
+        ("trouble", False),
+    ],
 )
 def test_what_one_stranger_alone_may_tell(pages, asked, kind, given_out):
     asked["linkup"] = [result("https://paper.example/plant")]
     pages["https://paper.example/plant"] = article("Acme opens a second plant in Leeds", ago(2), PLANT)
     answer = finder(lambda _: {"events": [event(kind=kind)]}).find("acme.com")
-    assert bool(answer) is given_out and answer.searches == 1 + given_out
-
-
-def test_a_page_that_was_written_on_later_is_no_earlier_page(pages, asked):
-    later = result("https://b.example/x", day=ago(60), text=f"{PLANT} Updated on {said(ago(1))}.")
-    asked["linkup"] = [result("https://paper.example/plant"), later]
-    pages["https://paper.example/plant"] = article("Acme opens a second plant in Leeds", ago(2), PLANT)
-    assert finder(same=("b.example",)).find("acme.com").signals
+    assert bool(answer) is given_out and answer.searches == 1
+    asked["linkup"].append(result("https://second.example/plant"))
+    assert finder(lambda _: {"events": [event(kind=kind)]}).find("acme.com").signals[0].sure == "sure"
 
 
 def test_twins_are_one_signal_and_its_own_page_is_shown(pages, asked):
@@ -943,6 +1205,11 @@ def test_how_others_may_write_its_name():
     assert "Acme" not in run.names  # "Acme" alone may be anybody
     run.known = question.Known("Acme", full="Acme Garden Company")
     assert run.names == ("Acme", "Acme Garden Company", "acme")
+    run.its = own.Its("up.com", Page("https://up.com/", 200, "x"), read(""), "Up")
+    run.known = question.Known("Union Pacific")
+    assert run.names == ("Union Pacific",)  # "Up" is also a bank
+    run.known = question.Known("Up")
+    assert run.names == ("Up",)
 
 
 def test_the_first_who_told_it_is_shown_with_its_day(pages, asked):
@@ -962,6 +1229,10 @@ def test_the_day_that_a_page_names_is_the_day_of_the_event():
     text = f"On {said(ago(5))} Acme has opened a second plant in Leeds with 40 people."
     one = checked(event(first=ago(5).isoformat()), told(text, day=ago(1)))
     assert not one.no and one.day == ago(5)
+    what = f"Acme opened a second plant in Leeds with 40 people on {said(ago(5))}."
+    assert checked(event(what=what), told(text, day=ago(1))).day == ago(
+        5
+    )  # the sentence says it, and the model forgot it
 
 
 def test_what_it_told_itself_before_is_no_news(pages, asked):
@@ -1076,8 +1347,8 @@ def test_what_a_page_of_others_only_mentions_is_left_out():
     text = "Acme sold 860 sheds in Norway on Monday, and won a prize."
     page = Passage("https://paper.example/x", "Acme opens a plant in Leeds", text, ago(1), WEB)
     one = event(what="Acme sold 860 sheds in Norway.", proof="Acme sold 860 sheds in Norway on Monday, and won a prize")
-    assert "something else" in checked(one, page).no
-    assert not checked(one, Passage("https://acme.com/news", "We sold many sheds in Norway", text, ago(1), OWN)).no
+    assert "something else" in checked(one, page).doubt
+    assert not checked(one, Passage("https://acme.com/news", "We sold many sheds in Norway", text, ago(1), OWN)).doubt
 
 
 def test_the_entry_with_the_proof_gives_the_day():
@@ -1105,21 +1376,6 @@ def test_the_third_page_of_a_thread_is_no_article():
         "https://community.acme.com/t/plant/7?page=3", "Acme and its second plant", "Acme makes sheds.", ago(1)
     )
     assert web.worth_opening([thread], its(), ("Acme",), since, until, 8) == []
-
-
-def test_the_second_search_looks_up_to_two_days_before_our_day(pages, asked, monkeypatch):
-    asked["linkup"] = [result("https://paper.example/plant")]
-    pages["https://paper.example/plant"] = article("Acme opens a second plant in Leeds", ago(2), PLANT)
-    real, spans = web.fresh, []
-    monkeypatch.setattr(
-        web,
-        "fresh",
-        lambda search, words, since, until, most: (
-            spans.append((since, until)) or real(search, words, since, until, most)
-        ),
-    )
-    assert finder().find("acme.com").signals
-    assert spans[1] == (ago(7 + f.BEFORE_DAYS), ago(4))
 
 
 def test_what_a_page_shows_below_the_article_is_not_part_of_it():
@@ -1174,8 +1430,8 @@ def test_an_entry_of_its_own_list_that_is_about_something_else():
     one = event(
         kind="launch", what="Acme launched Shed 2.0 with twice the room.", proof="Shed 2.0 is out, with twice the room"
     )
-    assert "something else" in checked(one, entry).no
-    assert not checked(one, Passage("https://acme.com/log/shed", "Shed 2.0 is here", text, ago(1), OWN)).no
+    assert "something else" in checked(one, entry).doubt
+    assert not checked(one, Passage("https://acme.com/log/shed", "Shed 2.0 is here", text, ago(1), OWN)).doubt
 
 
 @pytest.mark.parametrize(
@@ -1249,8 +1505,8 @@ def test_one_article_is_one_signal_whatever_it_is_called():
 )
 def test_a_page_that_only_describes_tells_no_event(act, title, text, page, happened):
     one = event(kind="launch", what="Acme launched Shed 2.0.", proof=text, act=act)
-    no = checked(one, Passage(f"https://acme.com/{page}/shed", title, text, ago(1), OWN)).no
-    assert no == ("" if happened else "it only describes, and nothing happened")
+    one = checked(one, Passage(f"https://acme.com/{page}/shed", title, text, ago(1), OWN))
+    assert not one.no and one.doubt == ("" if happened else "it may only describe")  # then somebody looks again
 
 
 def test_of_two_pages_of_its_own_the_first_that_told_it_gives_the_day():
@@ -1294,7 +1550,8 @@ def test_its_own_headline_in_another_language_is_not_compared():
     [("Acme", True), ("Acme Garden Labs", True), ("", True), ("Bolt", False), ("the team of Bolt", False)],
 )
 def test_a_guest_on_its_blog_tells_his_own_news(who, its_own):
-    assert (checked(event(who=who)).no == "") is its_own
+    assert (checked(event(who=who)).doubt == "") is its_own
+    assert (checked(event(who=who, what="A second plant in Leeds was opened with 40 people.")).no == "") is its_own
 
 
 @pytest.mark.parametrize("ago_", ["We recently", "Last month Acme", "Two weeks ago Acme"])
@@ -1359,9 +1616,9 @@ def test_a_list_of_changes_has_headlines_without_words():
     for title, no in (
         ("Changelog Dec 24, 2026", ""),
         ("Release notes 5.2", ""),
-        ("Tax papers for the year", "the page is about something else"),
+        ("Tax papers for the year", "the page may be about something else"),
     ):
-        assert checked(one, Passage("https://acme.com/docs/changelog/1", title, text, ago(1))).no == no
+        assert checked(one, Passage("https://acme.com/docs/changelog/1", title, text, ago(1))).doubt == no
 
 
 def test_a_headline_of_others_in_plain_words_is_enough():

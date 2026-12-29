@@ -62,9 +62,32 @@ NEW: dict[str, tuple[Callable[[dict[str, Any], date, date], dict[str, Any]], str
 }
 
 
-def fresh(search: Search, words: str, since: date, until: date, most: int = 10) -> list[Found]:
-    """The pages for these words that came out in these days. Nothing raises: an empty list, and `search.trouble` says why."""
-    said = search.ask(words, "", most, lambda body: NEW[search.name][0](body, since, until), seconds=12, turns=2)
+#: Websites that we would not open or believe anyway: a service that can leave them out has more room for others.
+_LEFT_OUT = [
+    "linkedin.com", "facebook.com", "instagram.com", "x.com", "twitter.com", "youtube.com", "tiktok.com", "reddit.com", "wikipedia.org", "g2.com", "capterra.com",
+    "trustpilot.com", "glassdoor.com", "indeed.com", "crunchbase.com", "zoominfo.com", "pitchbook.com", "tripadvisor.com", "yelp.com", "pinterest.com", "scribd.com",
+]  # fmt: skip
+#: Where a service can be told more than the words: what we are after, and what it should leave out.
+MORE: dict[str, Callable[[dict[str, Any], str], dict[str, Any]]] = {
+    "keenable": lambda body, about: {
+        **body,
+        "exclude_domains": _LEFT_OUT,
+        "snippet_max_length": 900,
+        **({"objective": about[:1000]} if about else {}),
+    },
+    "linkup": lambda body, about: {**body, "excludeDomains": _LEFT_OUT},
+}
+
+
+def fresh(search: Search, words: str, since: date, until: date, most: int = 10, about: str = "") -> list[Found]:
+    """The pages for these words that came out in these days; `about` says in a few sentences what we are after. Nothing raises: an empty list, and
+    `search.trouble` says why."""
+
+    def change(body: dict[str, Any]) -> dict[str, Any]:
+        more = MORE.get(search.name)
+        return NEW[search.name][0](more(body, about) if more else body, since, until)
+
+    said = search.ask(words, "", most, change, seconds=12, turns=2)
     if not said:
         return []
     dated = NEW[search.name][1]
@@ -154,76 +177,53 @@ def worth_opening(
     return list(best.values())[:most]
 
 
-_SAYS_LITTLE = frozenset(
-    [
-        "announced",
-        "announces",
-        "announcement",
-        "launched",
-        "launches",
-        "launch",
-        "opened",
-        "opens",
-        "company",
-        "says",
-        "said",
-        "signed",
-        "secured",
-        "released",
-        "introduced",
-        "entered",
-        "agreed",
-        "plans",
-        "planned",
-        "partnered",
-        "partnership",
-        "with",
-        "from",
-        "this",
-        "that",
-        "have",
-        "will",
-        "more",
-        "than",
-        "after",
-        "into",
-        "over",
-        "their",
-        "first",
-        "which",
-        "while",
-        "where",
-        "about",
-        "called",
-        "using",
-        "through",
-        "across",
-        "between",
-        "business",
-        "customers",
-        "products",
-        "platform",
-        "service",
-        "services",
-        "million",
-        "billion",
-        "percent",
-        "year",
-        "years",
-    ]
-)
+def worth_reading(
+    found: list[Found], its: Its, known: Known, names: tuple[str, ...], since: date, until: date, most: int
+) -> list[Found]:
+    """Those whose own words go before the model: they name the company, are no list and no shop, and came out in these days as far as anybody knows. Of one
+    story only two, for a second website is a better proof than one, and a third tells nothing new."""
+    good: list[tuple[int, int, Found]] = []
+    for at, one in enumerate(found):
+        own, path = registrable(one.url) in its.homes, urlsplit(one.url).path
+        if is_silent(host(one.url)) or (one.day and not since <= one.day <= until) or LATER_PAGE.search(one.url):
+            continue
+        if is_recap(one.title) or (own and (_NOT_TOLD.search(path) or len(path) < 2)):
+            continue
+        if not own and (_HARDLY.search(one.title) or is_catalogue(path.rstrip("/").rsplit("/", 1)[-1], names)):
+            continue
+        in_title = names_it(one.title, names)
+        if not own and not in_title and not names_it(one.text, names) and its.website not in one.text.lower():
+            continue
+        shown = own or is_theirs(its, known, names, Passage(one.url, one.title, one.text, since), one.text)
+        if shown or not is_ordinary(names):
+            good.append((3 * own + 2 * in_title + 2 * bool(shown), -at, one))
+    best: list[tuple[set[str], Found]] = []
+    for _, _, one in sorted(good, key=lambda it: it[:2], reverse=True):
+        words = {word for word in fold(one.title).split() if len(word) > 3 or word.isdigit()}
+        if sum(len(words & other) >= max(3, len(words) * 0.6) for other, _ in best) < 2:
+            best.append((words, one))
+    return [one for _, one in best[:most]]
 
 
-def words_of(what: str, names: tuple[str, ...], most: int) -> str:
-    """The words that make an event this one and no other: numbers, names, places first."""
-    own = {word for name in names for word in fold(name).split()}
-    words = [
-        word
-        for word in dict.fromkeys(re.findall(r"[^\W_][\w'’.,%-]*[^\W_]|\d", what))
-        if fold(word) not in own | _SAYS_LITTLE
-    ]
-    strong = [word for word in words if word[0].isupper() or word[0].isdigit()]
-    return " ".join([*strong, *[word for word in words if word not in strong and len(word) > 4]][:most])
+def is_ordinary(names: tuple[str, ...]) -> bool:
+    """Is its name so short that others are called the same? Then a page has to show with more than the name that it means this company."""
+    return max((len(name) for name in names), default=0) < 9
+
+
+def names_it(text: str, names: tuple[str, ...]) -> bool:
+    """Does one of the names stand in this text, also where an address has written several words as one: "thewarehousegroup"?"""
+    low = flat(text)
+    return any(has(low, name) for name in names) or any(
+        len(name) > 7 and " " not in name and flat(name) in re.sub(r"[\W_]", "", low) for name in names
+    )
+
+
+def around(text: str, names: tuple[str, ...], most: int) -> str:
+    """So many letters of a text, from the sentence that names the company for the first time."""
+    low = text.lower()
+    first = min((at for name in names if (at := low.find(name.lower())) >= 0), default=0)
+    begins = max(low.rfind(mark, 0, first) + 1 for mark in (". ", "! ", "? "))
+    return text[max(begins, first - 300) if first > 200 else 0 :].strip()[:most]
 
 
 def is_silent(website: str) -> bool:

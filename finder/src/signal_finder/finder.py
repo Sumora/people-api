@@ -8,9 +8,12 @@
 The way:
 
     1  beside each other: its own website (news pages, feeds, and the site map where there are neither); its open jobs, on the board that its own website
-       links; Hacker News; GDELT when it has breath; and one web search for these days, whose best pages are opened
-    2  one question to the model over the numbered, dated passages, and the checks of question.py
-    3  what nobody but others tells is looked for in the time before, with a second search: old news told again is no news
+       links; Hacker News; GDELT when it has breath; and one web search for these days and some time before them. It is
+       left out where its own website has told enough
+    2  one question to the model over the numbered, dated passages, those of the search in the words that the search shows, and the checks of question.py
+    3  meanwhile the pages behind the search are opened. What an older page tells as well is no news: one of its own, or one that the search has shown. What
+       only others tell, and whatever is in doubt, gets a second look with the page itself: is it this very company, did it happen, was it known before? One
+       page of others that stands this look is "likely", two are "sure"
 
 Whatever has no day that a page itself gives, and whatever may be about another company, is left out."""
 
@@ -37,7 +40,7 @@ from whorunsit.web import Page, one_website, registrable
 from people_finder import post, site
 from people_finder.model import Model
 from people_finder.post import WHOLE
-from people_finder.question import bare, host
+from people_finder.question import bare
 from people_finder.search import KeyRefused, Search
 
 from . import jobs, own, question, web
@@ -45,10 +48,13 @@ from .days import flat, named, said, window
 from .passages import (
     LETTERS,
     OWN,
+    TELLS,
     WEB,
     Passage,
+    day_of_article,
     is_feed,
     is_lesson,
+    is_paid_for,
     is_recap,
     of_article,
     of_feed,
@@ -64,21 +70,35 @@ MOST_DAYS, MOST_SIGNALS = 30, 10
 # How long we wait, in seconds from the start: for the front page before others are asked without it; for everything that is read after the front page has
 # come; and when reading ends however slow the website is.
 FRONT_SECONDS, READ_SECONDS, LAST_SECONDS = 4.0, 7.0, 14.0
-OPEN_SECONDS = 3.0  # and for the pages that a search points to
+SLOWEST_FRONT = 9.0  # after that nobody waits for its own website any more
+OPEN_SECONDS = 2.0  # and for the pages that a search points to, after the model has read what the search shows of them
+NAME_SECONDS = 5.5  # so long the search waits for the front page: without it the address is all we know
+NEWS_SECONDS = 4.0  # and so long for the lists of its own news, where it has any: they may make the search needless
 MOST_PASSAGES = 22  # in one question
 SAME_DAY = 8  # so many articles of its own with one day were given that day by a machine: old ones, put out again
 MOST_STEPS = 4  # small steps of its products in one answer: ten of them hide the one thing that matters
-BEFORE_DAYS, MOST_BEFORE = 120, 20  # so far back we ask whether it was told before, and for so many pages
 MOST_OLDER, MOST_COMPARED = (
     150,
     24,
 )  # of its own older news are kept for that, and so many that speak of the same matter are compared
-ALONE = "only one website of others tells it, and the company does not"
+_FAIRS = re.compile(
+    r"/(?:[\w-]*events?|eventos|eventi|[ée]v[ée]nements|veranstaltungen|webinars?|agenda|calendar|kalender)(?:[/ ]|$)",
+    re.I,
+)
+SAME_DAYS = 3  # two websites that tell the same with days so near to each other prove its day
+ENOUGH = 2  # so many new things on its own website, and no search is paid for: an answer has room for ten
+MOST_FOUND = 50  # results of the one search; it also looks at the time before these days, for what was told there is no news any more
+BEFORE_DAYS = 35  # so far back; further back would leave too little room for what is new
+MOST_READ, MOST_CHECKED = 10, 10  # results of the search that the model reads, and pages opened behind them
+CHECK_LETTERS = 700  # of a page for the second look
+#: What one stranger alone may not tell. A new product or a prize the company would tell itself, or more than one would write about it: alone it is mostly old
+#: news or an advertisement. And nobody is said to be in trouble by one stranger.
+NOT_BY_ONE = ("launch", "award", "trouble")
 NOBODY_THERE = "no such site"  # what the reader says when an address leads nowhere
 _MANY_LANDS = frozenset(
     ["united", "south", "north", "east", "west", "republic", "islands", "saint"]
 )  # these words name several lands
-MOST_OPENED, MOST_OTHERS = 4, 8  # articles of its own, and pages of others: those are asked beside each other
+MOST_OPENED = 4  # articles of its own
 
 
 @dataclass(frozen=True)
@@ -151,6 +171,15 @@ class Finder:
             run.pool.shutdown(wait=False, cancel_futures=True)
 
 
+@dataclass(frozen=True)
+class _Behind:
+    """What was found at an address that the search has shown."""
+
+    passage: Passage | None = None  # what the page says, when it can prove something
+    shut: bool = False  # it could not be read
+    no: str = ""  # why it proves nothing
+
+
 class _Run:
     """One question."""
 
@@ -160,11 +189,15 @@ class _Run:
         self.began, self.reader, self.pool = time.monotonic(), site.Memory(), ThreadPoolExecutor(24)
         self.its = own.Its(website, Page(f"https://{website}/"), read(""), own.called(read(""), website))
         self.known = question.Known(self.its.name)
+        self.unit = self.known  # whether it is only a part of a group: that is asked where it has open jobs
         self.ends = LAST_SECONDS
         self.looked: dict[str, None] = {}
         self.newest: date | None = None  # its own newest news, also when it is older than these days
-        self.found: list[web.Found] = []  # what the search has shown for these days
+        self.enough: Future[bool] = Future()  # does its own website list so much that is new?
+        self.found: list[web.Found] = []  # what the search has shown
+        self.opening: dict[str, Future[_Behind]] = {}  # the pages behind the search, while the model reads
         self.older: list[Passage] = []  # its own news from before these days
+        self.sooner: list[web.Found] = []  # and what others told before them
         self.refused: list[question.Event] = []
         self.model.until = self.began + WHOLE
         if self.search:
@@ -180,8 +213,10 @@ class _Run:
         news, hiring = self._start(self._own_news, fronting), self._start(self._jobs, fronting)
         others = [self._start(self._hacker_news, news), self._start(self._gdelt)]
         if self.search:
-            others.append(self._start(self._web_search))
-        self._until(fronting, LAST_SECONDS - 3, None)
+            others.append(self._start(self._web_search, fronting))
+        self._until(fronting, SLOWEST_FRONT, None)
+        if not fronting.done():
+            self.ends = SLOWEST_FRONT
         mine = self._until(news, self.ends, [])
         theirs = [one for some in others for one in self._until(some, self.ends, [])]
         try:
@@ -206,6 +241,8 @@ class _Run:
         """Its front page. Until that is here, the address has to do as its name. A slow website gets more time, but not without an end."""
         with one_website():
             self.its = own.front(self.website, self.reader)
+        if self.its.page.text:
+            self.known = question.Known(self.its.name)
         self.ends = min(LAST_SECONDS, max(1.5, time.monotonic() - self.began) + READ_SECONDS)
 
     @property
@@ -216,18 +253,18 @@ class _Run:
     def _events(self, passages: list[Passage]) -> list[question.Event]:
         if not passages:
             return []
-        about = self.its.about[:700] if self.its.page.text else "(cannot be read)"
+        about = self.its.about[:500] if self.its.page.text else "(cannot be read)"
         place = ", ".join(
             dict.fromkeys(one for one in (*self.its.towns[:3], self.known.town, self.known.country) if one)
         )
         head = (
-            f"Company: {self.known.name or self.its.name}, website {self.website}\nIt does: {self.known.trade}\nIt is in: {place or '(not known)'}\n"
-            f"Its front page says: {about}"
+            f"Company: {self.known.name or self.its.name}, website {self.website}\nIt does: {self.known.trade or '(see its front page)'}\n"
+            f"It is in: {place or '(not known)'}\nIts front page says: {about}"
         )
         if self.known.group:
             head += f"\nThis is only the unit of the group {self.known.group} in {self.known.land or place}. News of the group itself, or of its units elsewhere, is news of another company."
         asked = question.Asked(head, passages, self.names, self.since, self.until)
-        letters = LETTERS if len(passages) < 14 else 450
+        letters = LETTERS if len(passages) < 6 else 350
         events = question.ask(self.model, asked, letters)
         if events is None:  # busy for a moment: once more
             events = question.ask(self.model, asked, letters) or []
@@ -239,78 +276,127 @@ class _Run:
                 twin.told += [it for it in one.told if it not in twin.told]
             else:
                 good.append(one)
-        checking = self._start(self._its_own, [one for one in good if any(it.where != WEB for it in one.told)])
-        self._only_others([one for one in good if all(it.where == WEB for it in one.told)])
+        checking = self._start(self._told_before, good)
+        ends = time.monotonic() - self.began + OPEN_SECONDS
+        for one in good:
+            if not any(it.firm or it.whole for it in one.told):
+                self._open_up(one, ends)
+        self._look_again(head, [one for one in good if not one.no and (one.doubt or not self._by_itself(one))])
         self._wait(checking, 3.0, None)
         self.refused += [one for one in good if one.no]
         return [one for one in good if not one.no]
 
-    def _its_own(self, events: list[question.Event]) -> None:
-        """What its own page tells of these days is news, unless an older page of its own tells the very same."""
-        older = [
+    @staticmethod
+    def _by_itself(event: question.Event) -> bool:
+        """Does the company itself tell it?"""
+        return any(one.where != WEB for one in event.told)
+
+    def _open_up(self, event: question.Event, ends: float) -> None:
+        """What stands only in the results of the search needs one of their pages, opened, with a day of its own."""
+        why = ""
+        real: list[Passage] = []
+        for one in event.told:
+            behind = (
+                self._until(self.opening[one.url], ends, _Behind(shut=True))
+                if one.url in self.opening
+                else _Behind(one if one.whole else None, shut=not one.whole)
+            )
+            if behind.shut and self._bears_its_day(one):
+                behind = _Behind(one)
+            if behind.passage:
+                real.append(behind.passage)
+            why = why or behind.no
+            if behind.no.startswith("public since"):
+                event.no = behind.no
+        others, same_days = self._told_elsewhere(event, ends)
+        if not real and same_days:
+            real = [replace(event.best, firm=False)]
+        real += others
+        if not real:
+            event.no = event.no or why or "no page that can be opened gives its day"
+        event.told = sorted(real, key=lambda one: not one.whole) or event.told
+        opened = any(one.whole for one in event.told)  # two that nobody could open are no more than likely
+        event.seen = len({registrable(one.url) for one in self._witnesses(event)}) if opened else 0
+        if event.kind in NOT_BY_ONE and len({registrable(one.url) for one in event.told}) + event.seen < 2:
+            event.no = event.no or f"only one website of others tells of this {event.kind}"
+
+    def _witnesses(self, event: question.Event) -> list[web.Found]:
+        """Pages of other websites that surely tell the very same, by what the search shows of them."""
+        told = {registrable(one.url) for one in event.told}
+        return [
+            one
+            for one in self.found
+            if not web.is_silent(registrable(one.url))
+            and registrable(one.url) not in told
+            and question.also_tells(event, one.title, one.text, self.names)
+        ]
+
+    def _told_elsewhere(self, event: question.Event, ends: float) -> tuple[list[Passage], bool]:
+        """The opened pages of other websites that tell the very same, and whether one of those that are shut has the same days: two websites are seldom given
+        the same wrong day. A page from before these days ends it."""
+        opened, same_days = [], False
+        is_list = urlsplit(event.best.url).path.rstrip("/").rsplit("/", 1)[-1].lower() in own.LISTS
+        for one in self._witnesses(event):
+            there = self._until(self.opening[one.url], ends, _Behind()) if one.url in self.opening else _Behind()
+            if there.passage:
+                opened.append(there.passage)
+            elif there.no.startswith("public since"):
+                event.no = event.no or there.no
+            elif one.day and abs((one.day - event.day).days) <= SAME_DAYS and not is_list:
+                same_days = True
+        return opened, same_days
+
+    def _bears_its_day(self, one: Passage) -> bool:
+        """A page that we may not open. The day that the search gives is often wrong, so it counts only where the address or the text of the page names it too."""
+        path = re.search(r"/(20\d\d)[/-]?(\d\d)(?:[/-]?(\d\d))?(?!\d)", urlsplit(one.url).path)
+        if path and path[3]:
+            return abs(int(path[3]) - one.day.day) <= 1 and (int(path[1]), int(path[2])) == (
+                one.day.year,
+                one.day.month,
+            )
+        if path and (int(path[1]), int(path[2])) == (one.day.year, one.day.month):
+            return one.day.replace(day=1) >= self.since - timedelta(
+                days=3
+            )  # only the month: then all of it has to be new
+        spoken = named(f"{one.title} {one.text}")
+        return any(abs((day - one.day).days) <= 3 for day in spoken) and min(spoken) >= self.since
+
+    def _look_again(self, head: str, events: list[question.Event]) -> None:
+        """The second look, all of them in one question. Without an answer nobody has looked, and they are left out."""
+        if not events:
+            return
+        texts = [f"{web.around(one.best.text, self.names, CHECK_LETTERS)} {one.best.before[:300]}" for one in events]
+        looks = question.look(self.model, head, self.since, events, texts)
+        for at, event in enumerate(events):
+            seen = looks[at] if looks else None
+            if not seen:
+                event.no = "nobody could look at it again"
+            elif seen.company == "other" or (seen.company == "open" and not self._by_itself(event)):
+                event.no = f"a second look: {seen.company} company"
+            elif not seen.happened:
+                event.no = "a second look: it did not happen"
+            elif seen.earlier:
+                event.no = f"public since {seen.earlier}"
+
+    def _told_before(self, events: list[question.Event]) -> None:
+        """What is told of these days is news, unless an older page tells the very same: one of its own, or one of others that the search has shown."""
+        older: list[Passage | web.Found] = [
+            one
+            for one in self.sooner
+            if any(question.also_tells(event, one.title, one.text, self.names) for event in events)
+        ][: MOST_COMPARED // 2]
+        older += [
             one
             for one in self.older
             if any(question.touches(event, one.title, one.text, self.names) for event in events)
-        ][:MOST_COMPARED]
+        ]
+        del older[MOST_COMPARED:]
         for event, pages_ in zip(events, question.same(self.model, events, older, self.names) or [], strict=False):
             if old := next(
                 (older[at] for at in pages_ if question.also_tells(event, older[at].title, older[at].text, self.names)),
                 None,
             ):
                 event.no = f"told before: {old.url}"
-
-    def _only_others(self, events: list[question.Event]) -> None:
-        """Others like to tell old news again. So a second search looks for it in the time before these days, and then the model compares: a page from before
-        makes it old news, one of these days is another witness, and the first of them is the one to show. What only one stranger tells has to be of a kind
-        that newspapers find out. Where the search is out of order nobody has looked, and it is left out."""
-        near = [one for one in self.found if self._is_witness(one)]
-        for one in events:
-            told = {registrable(it.url) for it in one.told}
-            also = [
-                it
-                for it in near
-                if registrable(it.url) not in told and question.touches(one, it.title, it.text, self.names)
-            ]
-            if not one.sure and not also and one.kind not in question.TOLD_BY_OTHERS:
-                one.no = ALONE
-        some = sorted((one for one in events if not one.no), key=lambda one: one.weight != "high")
-        if not some or not self.search:
-            return
-        words = " ".join(web.words_of(one.what, self.names, 8 if len(some) == 1 else 4) for one in some[:4])
-        name, last = self.known.full or self.known.name, max(one.day for one in some) - timedelta(days=2)
-        trouble, self.search.trouble = self.search.trouble, ""
-        before = web.fresh(self.search, f"{name} {words}", self.since - timedelta(days=BEFORE_DAYS), last, MOST_BEFORE)
-        before = [one for one in before if self._is_about(one)]
-        all_pages = [*before, *near]
-        found = None if self.search.trouble else question.same(self.model, some, all_pages, self.names)
-        self.search.trouble = trouble or self.search.trouble
-        sooner: list[tuple[question.Event, Future[Passage | None]]] = []
-        for at, event in enumerate(some):
-            told = (
-                [all_pages[number] for number in found[at] if self._tells_its_day(all_pages[number])] if found else []
-            )
-            old = next((one for one in told if one.day and one.day < self.since), None)
-            event.seen = len({registrable(one.url) for one in told} - {registrable(one.url) for one in event.told})
-            if found is None:
-                event.no = "nobody could look whether it is old"
-            elif old:
-                event.no = f"told before: {old.url}"
-            elif not event.sure and event.kind not in question.TOLD_BY_OTHERS:
-                event.no = ALONE
-            elif first := min(
-                (one for one in told if one.day and one.day < event.day), key=lambda one: str(one.day), default=None
-            ):
-                sooner.append((event, self._start(self._other, first)))
-        ends = time.monotonic() + 2.0
-        for event, opening in sooner:
-            if first_told := self._wait(opening, ends - time.monotonic(), None):
-                event.told.append(first_told)
-
-    def _is_witness(self, one: web.Found) -> bool:
-        """A page of others from these days that can be believed."""
-        if (one.day and not self.since <= one.day <= self.until) or registrable(one.url) in self.its.homes:
-            return False
-        return not web.is_silent(host(one.url)) and not web.is_catalogue(one.url, self.names)
 
     def _signal(self, event: question.Event) -> Signal:
         best = event.best
@@ -349,15 +435,6 @@ class _Run:
             trouble=trouble,
         )
 
-    def _is_about(self, one: web.Found) -> bool:
-        return any(web.has(flat(f"{one.title} {one.text}"), name) for name in self.names)
-
-    def _tells_its_day(self, one: web.Found) -> bool:
-        """A page that was written on after the day it bears, and names a later one, proves nothing."""
-        return not one.day or not any(
-            day > one.day + timedelta(days=1) and day <= self.until for day in named(f"{one.title} {one.text}")
-        )
-
     # Its own website.
 
     def _get(self, url: str) -> Page:
@@ -370,10 +447,12 @@ class _Run:
         fronting.result()
         its, page = self.its, self.its.page
         if not page.text:
+            self._is_enough([], last=True)
             return []
         self.looked["its website"] = None
         found, more = of_list(page.text, page.url, its.homes), list[str]()
         feeds, places = own.feeds(page, its.homes), own.news_pages(page, its.sheet, its.homes)
+        self._is_enough(found, last=not feeds and not places)
         for url, future in [(url, self._start(self._get, url)) for url in [*feeds, *places]]:
             there = self._until(future, self.soon - 1.5, Page(url))
             some = self._entries(there)
@@ -382,6 +461,7 @@ class _Run:
             if not is_feed(there.text):
                 more += own.feeds(there, its.homes)
             found += some
+            self._is_enough(found)
         bare_new = [one for one in found if self.since <= one.day <= self.until and len(one.text) < 200]
         if not feeds and (len(bare_new) > 1 or not found):  # a feed says more than headlines, and in one page
             usual = [own.usual_feed(page)] if not found else []
@@ -397,7 +477,18 @@ class _Run:
         self.older = sorted(
             (one for one in found if one.day < self.since and one.firm), key=lambda one: one.day, reverse=True
         )[:MOST_OLDER]
+        self._is_enough(found, last=True)
         return self._read_on(self._new(found))
+
+    def _is_enough(self, found: list[Passage], last: bool = False) -> None:
+        """Says so as soon as it is certain, for the search waits for it. Only news is counted, neither small steps of its products nor a list of its fairs."""
+        new = [
+            one
+            for one in self._new(found)
+            if not question.in_changes(one) and not _FAIRS.search(f"{urlsplit(one.url).path} {urlsplit(one.page).path}")
+        ]
+        if (last or len(new) >= ENOUGH) and not self.enough.done():
+            self.enough.set_result(len(new) >= ENOUGH)
 
     def _entries(self, page: Page) -> list[Passage]:
         if not page.text:
@@ -486,6 +577,7 @@ class _Run:
             return None
         some = jobs.together(one for one in lists if one)
         if some:
+            self.unit = question.known(self.model, self.website, its.name, its.about)
             self.looked["its open jobs"] = None
         return some, found[0].page if len(found) == 1 else where
 
@@ -500,10 +592,10 @@ class _Run:
 
     def _hiring(self, some: list[jobs.Job], page: str) -> Signal | None:
         """One signal for all open jobs. A group often has one board for all its units: that of a unit counts only where every job is in its own town or land."""
-        if self.known.group:
+        if self.unit.group:
             here = [
                 one
-                for one in (self.known.town, *self.known.land.split())
+                for one in (self.unit.town, *self.unit.land.split())
                 if len(one) > 3 and flat(one) not in _MANY_LANDS
             ]
             if not all(any(web.has(flat(one.place), name) for name in here) for one in some):
@@ -542,22 +634,69 @@ class _Run:
             self.looked["GDELT"] = None
         return self._read_all(web.worth_opening(found, self.its, self.names, self.since, self.until, 2))
 
-    def _web_search(self) -> list[Passage]:
+    def _web_search(self, fronting: Future[None]) -> list[Passage]:
+        """One broad search for the news about it, in these days and some time before them. The model reads what the search shows of the pages of these days,
+        while the pages themselves are opened."""
         assert self.search
-        self.known = question.known(
-            self.model,
-            self.website,
-            self.its.name if self.its.page.text else "",
-            self.its.about if self.its.page.text else "",
-        )
+        self._until(fronting, NAME_SECONDS, None)
+        if self.its.page.reason == NOBODY_THERE:
+            return []
+        if not self.its.page.text:  # the address alone is a poor name
+            guess = question.guessed(self.model, self.website)
+            if not self.its.page.text:  # it may have come meanwhile, and knows better
+                self.known = guess
+                if not (guess.trade and guess.town):  # nobody knows it: then no page could be shown to be about it
+                    return []
+        elif self._wait(self.enough, NEWS_SECONDS, False):
+            return []
         name = self.known.full or self.known.name
-        found = web.fresh(
-            self.search, f"{name} {self.website} {self.known.trade} announcement", self.since, self.until, 15
+        said = self.its.about[:350] if self.its.page.text else self.known.trade
+        about = (
+            f"News about the company {name}, whose website is {self.website} ({said}). Wanted are reports and announcements of something that happened there: money, "
+            "deals, orders, partners, new products, places or leaders, awards, results, trouble, fairs. Not wanted are company directories, share prices, job adverts, "
+            "and others of a similar name."
         )
-        self.found = found
+        since = self.since - timedelta(days=BEFORE_DAYS)
+        every = web.fresh(self.search, f"{name} {self.website} news", since, self.until, MOST_FOUND, about)
+        found = [one for one in every if not one.day or one.day >= self.since]
+        self.sooner = [one for one in every if one.day and one.day < self.since - timedelta(days=1)]
         if not self.search.trouble:
             self.looked["web search"] = None
-        return self._read_all(web.worth_opening(found, self.its, self.names, self.since, self.until, MOST_OTHERS))
+        good = web.worth_reading(found, self.its, self.known, self.names, self.since, self.until, MOST_READ)
+        self.found = found
+        self.opening = {one.url: self._start(self._behind, one) for one in good[:MOST_CHECKED]}
+        return [
+            Passage(
+                one.url,
+                one.title[:200],
+                web.around(one.text, self.names, 1_200),
+                one.day,
+                OWN if self._is_own(one.url) else WEB,
+                firm=False,
+            )
+            for one in good
+            if one.day
+        ]
+
+    def _behind(self, one: web.Found) -> _Behind:
+        """The page behind a result: its own day, and its own words about this company."""
+        page = self._get(one.url)
+        if not page.text or pages.asks_for_a_human(page.text):
+            return _Behind(shut=True)
+        where = OWN if self._is_own(one.url) else WEB
+        told = of_article(page.text, page.url, where, () if where == OWN else self.names, far=True)
+        path = urlsplit(one.url).path.strip("/").lower()
+        if not told or path.rsplit("/", 1)[-1] in own.LISTS or len(path) < 4 > len(urlsplit(one.url).query):
+            return _Behind(no="its page gives no day, or is no article about it")
+        if where == OWN and not TELLS.search(urlsplit(one.url).path) and not day_of_article(page.text, page.url):
+            return _Behind(no="a page of its own that is no news")
+        if where == WEB and is_paid_for(page.text):
+            return _Behind(no="somebody paid for this article")
+        if one.day and abs((told.day - one.day).days) > 3 and told.day >= self.until - timedelta(days=3):
+            return _Behind(no="its page has a new day whenever it is asked")
+        if not self.since <= told.day <= self.until:
+            return _Behind(no=f"public since {told.day}" if told.day < self.since else "its page has a day to come")
+        return _Behind(told)
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -571,7 +710,8 @@ class _Run:
             dict.fromkeys(
                 name
                 for name in some
-                if len(name) > 1 and not (question.joined(name) != whole and whole.startswith(question.joined(name)))
+                if (len(name) > 3 or name == self.known.name)  # "Up" is anybody where it is not all of the name
+                and not (question.joined(name) != whole and whole.startswith(question.joined(name)))
             )
         )
 
@@ -585,7 +725,7 @@ class _Run:
     def _read_all(self, good: list[web.Found]) -> list[Passage]:
         """The pages behind the results, each with its own day and its own words about this company. One that cannot be opened counts for nothing, and nobody
         waits long for the slowest."""
-        ends = min(self.soon, time.monotonic() - self.began + OPEN_SECONDS)
+        ends = min(self.soon, time.monotonic() - self.began + 2 * OPEN_SECONDS)
         opening = [self._start(self._other, one) for one in good]
         return [one for future in opening if (one := self._until(future, ends, None))]
 
@@ -611,7 +751,7 @@ class _Run:
         good[0].sort(key=question.in_changes)  # what it announces comes before the small steps of its products
         days = Counter(one.day for one in good[0] if not question.in_changes(one))
         good[0] = [one for one in good[0] if days[one.day] < SAME_DAY or question.in_changes(one)]
-        for one in [*good[0][: MOST_PASSAGES - 6], *good[1]]:
+        for one in [*good[0][: MOST_PASSAGES - MOST_READ], *good[1]]:
             kept.setdefault(bare(one.url) if one.url != one.page else f"{one.url} {one.title}", one)
         return list(kept.values())[:MOST_PASSAGES]
 

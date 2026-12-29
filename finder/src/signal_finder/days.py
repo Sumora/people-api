@@ -124,7 +124,7 @@ def recalled(text: str, day: date) -> list[date]:
         here = _day(day.year, month, int(number))
         if here and here > day + timedelta(days=1):
             here = _day(day.year - 1, month, int(number)) if (here - day).days > 180 else None  # soon, and not long ago
-        if here:
+        if here and (day - here).days < 300:  # "from January 17 to 20", written in December, is soon and not long ago
             found.append(here)
     return found
 
