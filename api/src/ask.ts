@@ -138,7 +138,8 @@ async function answerFor(c: Ctx, accountId: string, q: Question): Promise<Got> {
   }
 
   const payer = await whoPays(env, accountId, q);
-  const result = await (q.kind.ask ?? askFinder)(env, q.kind, { website: q.website, ...q.fields, ...(q.search && { search: q.search }), pool: payer.searches, ...(payer.bought && !q.search && { paid: true }) });
+  const asking: NonNullable<AnyKind["ask"]> = q.kind.ask ?? askFinder;
+  const result = await asking(env, q.kind, { website: q.website, ...q.fields, ...(q.search && { search: q.search }), pool: payer.searches, ...(payer.bought && !q.search && { paid: true }) }, q.fresh);
   // Looked up after the finder: somebody may have asked to be left out while it was reading.
   const said = result.kind === "answer" ? await withoutLeftOut(env, q, result.answer) : null;
   const found = said !== null && q.kind.found(said);

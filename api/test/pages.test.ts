@@ -2,7 +2,8 @@ import { Validator, dereference } from "@cfworker/json-schema";
 import { describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/index";
 import { openapi } from "../src/openapi";
-import { NOBODY, NO_BUYERS, NO_FACTS, NO_NEWS, HOME, SHOP, ask, askFor, bearer, call, env, elsewhere, fakes, joinWeb, lastCode, setCredit, web, type Said } from "./help";
+import { READ_FIRST } from "../src/words";
+import { NOBODY, NO_BUYERS, NO_FACTS, NO_NEWS, HOME, SHOP, ask, askFor, bearer, call, count, env, elsewhere, fakes, joinWeb, lastCode, setCredit, web, type Said } from "./help";
 
 const spec = openapi(env, HOME);
 type Op = { responses: Record<string, { content: { "application/json": { schema: object } } }> };
@@ -192,4 +193,41 @@ describe("pages", () => {
   it("say who we are, without a street", async () => {
     for (const p of ["/terms", "/privacy"]) expect((await call("GET", p)).text).toContain("Sumora, India");
   });
+});
+
+describe("what is said about buyers", () => {
+  const PLACES = ["/", "/docs", "/start", "/privacy", "/llms.txt", "/openapi.json", "/SKILL.md"];
+
+  it("they may need it: nobody says that they do", async () => {
+    let read = 0;
+    for (const p of PLACES) {
+      const r = await call("GET", p);
+      if (r.status !== 200) continue;
+      read++;
+      expect(r.text, p).not.toMatch(/makes? them need|(?<!may )\bneed(?:s|ed)? (?:now )?(?:it now|what (?:you|the seller) sells?)/i);
+    }
+    expect(read).toBeGreaterThan(4);
+  });
+
+  it("the docs, the description and the tool say that the reason is our conclusion", async () => {
+    for (const p of ["/docs", "/openapi.json", "/llms.txt"]) expect((await call("GET", p)).text, p).toContain(READ_FIRST);
+    const tools = await call("POST", "/mcp", { body: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
+    expect(tools.text).toContain(READ_FIRST);
+  });
+
+  it("a link can contain the name of a person, and no page says otherwise", async () => {
+    for (const p of [...PLACES, "/remove"]) expect((await call("GET", p)).text, p).not.toMatch(/No names of people|names of people out of these rows/);
+    for (const p of ["/docs", "/privacy", "/openapi.json"]) expect((await call("GET", p)).text, p).toMatch(/can contain (?:the name of a person|a name|one)/);
+  });
+});
+
+it("going back to a version without buyers: the lines in DEPLOY.md leave nothing that it cannot read", async () => {
+  const [, sql] = (env as unknown as { DEPLOY_MD: string }).DEPLOY_MD.match(/\*\*Go back:\*\*.*\$RUN "([^"]*buyers[^"]*)"/)!;
+  const { key } = await joinWeb();
+  await askFor("who", key);
+  await askFor("buyers", key);
+  await env.DB.prepare("INSERT INTO events (id, state, body, created_at, expires_at) VALUES ('a:funding', 'in', '{}', 0, 0)").run();
+  await env.DB.exec(sql!);
+  for (const t of ["events", "sellers", "questions WHERE kind = 'buyers'"]) expect(await count(`SELECT COUNT(*) AS n FROM ${t}`), t).toBe(0);
+  expect(await count("SELECT COUNT(*) AS n FROM questions")).toBe(1);
 });

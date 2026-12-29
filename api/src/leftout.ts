@@ -184,12 +184,13 @@ export async function sendRemovalList(env: Env): Promise<void> {
 /** Deletes kept answers, to whatever question, that speak of somebody at this website who is left out now. */
 async function dropCopies(env: Env, website: string): Promise<void> {
   const blocks = await blocksFor(env, website);
-  const { results } = await env.DB.prepare("SELECT kind, about, body FROM answers WHERE website = ?1").bind(website).all<{ kind: string; about: string; body: string }>();
+  // An answer about buyers stands under the website of the seller and speaks of others.
+  const { results } = await env.DB.prepare("SELECT website, kind, about, body FROM answers WHERE website = ?1 OR (kind = 'buyers' AND instr(body, ?2) > 0)").bind(website, `"website":"${website}"`).all<{ website: string; kind: string; about: string; body: string }>();
   const gone: D1PreparedStatement[] = [];
   for (const row of results) {
     const said = JSON.parse(row.body) as { name?: string | null };
     if ((await isBlocked(blocks, said.name ?? null)) || (await mentionedIn(blocks, [...texts(said)]))) {
-      gone.push(env.DB.prepare("DELETE FROM answers WHERE website = ?1 AND kind = ?2 AND about = ?3").bind(website, row.kind, row.about));
+      gone.push(env.DB.prepare("DELETE FROM answers WHERE website = ?1 AND kind = ?2 AND about = ?3").bind(row.website, row.kind, row.about));
     }
   }
   if (gone.length) await env.DB.batch(gone);

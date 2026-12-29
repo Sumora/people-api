@@ -9,7 +9,7 @@ Give it a company's website. It answers four questions, and each answer comes wi
 | **People:** who runs this company? | `GET /v1/who?website=acme.com` | name, job, how sure, the page that says so |
 | **Company:** what is this company? | `GET /v1/company?website=acme.com` | what it does, where it is, size, year, contact; a proof for each fact |
 | **Signals:** what happened there lately? | `GET /v1/signals?website=acme.com&days=7` | hiring, funding, launches and more, with date, proof and why it matters |
-| **Buyers:** who has a reason to buy from me now? | `GET /v1/buyers?website=your-own.com` | up to ten companies to which something happened that makes them need what you sell, with day, proof and reason. Costs half a cent for each company |
+| **Buyers:** who has a reason to buy from me now? | `GET /v1/buyers?website=your-own.com` | up to ten companies that may need what you sell, because something happened there, with day, proof and reason. New: the reason is a conclusion, so read the page before you write. Costs half a cent for each company |
 
 Everything is here: the code that finds, the whole service around it (accounts, keys, credit, payments, limits, MCP), the tests, and [the comparison with others](https://trysumora.com/benchmark). Only our own secret keys are not. MIT licence: you may run it for others too.
 

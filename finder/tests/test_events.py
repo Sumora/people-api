@@ -186,7 +186,7 @@ def test_an_old_story_told_again_stays_out(pages, web):
     old = row("https://old.example/bolt", TITLE, LEASE, ago(120))
     pages[old["url"]] = article(TITLE, ago(120), LEASE + MORE)
     web["around"].append(old)
-    assert examine(same=("old.example",)) == (None, "told before: https://old.example/bolt")
+    assert examine(same=("old.example",)) == (None, "told before")  # its address can contain a name
     # The search was wrong about its day.
     pages[old["url"]] = article(TITLE, ago(2), LEASE + MORE)
     assert examine(same=("old.example",))[0]
@@ -197,7 +197,7 @@ def test_an_older_headline_that_names_the_company_further_down(pages, web):
     old = row("https://old.example/mill", title, LEASE, ago(60))
     pages[old["url"]] = article(title, ago(60), LEASE + MORE)
     web["around"].append(old)
-    assert examine(same=("old.example",)) == (None, "told before: https://old.example/mill")
+    assert examine(same=("old.example",)) == (None, "told before")
 
 
 def test_the_round_before_and_the_leader_before_are_other_events(pages, web):
@@ -325,6 +325,38 @@ def test_the_newspaper_is_not_the_company(pages, web):
     del pages["https://boltworks.com/"]
     pages["https://paper.example/"] = front("Paper", "newspaper of Leeds", "Bolt Works signs lease for office.")
     assert examine(story(site="paper.example")) == (None, "its website was not found")
+
+
+def test_the_address_that_is_exactly_the_name_comes_before_one_that_the_news_links(pages, web):
+    """Two articles link boltworksglobal.com, which is somebody else with the same name and the same trade."""
+    link = '<p><a href="https://boltworksglobal.com/">Bolt Works</a></p>'
+    for url, title, day in (
+        (PAPER, TITLE, 3),
+        ("https://other.example/bolt-moves", "New Leeds office: Bolt Works signs lease", 2),
+    ):
+        pages[url] = article(title, ago(day), LEASE + MORE).replace("</body>", f"{link}</body>")
+    pages["https://boltworksglobal.com/"] = front(
+        "Bolt Works", "maker of bolts from Leeds", "Bolt Works Global, office"
+    )
+    event, _ = examine()
+    assert event and event.website == "boltworks.com"
+    # Where nothing is at the exact address, or somebody else, the link counts as before.
+    pages["https://boltworks.com/"] = front("Bolt Works", "gym for climbers in Oslo")
+    event, _ = examine()
+    assert event and event.website == "boltworksglobal.com"
+    # It proves itself, but the model sees that it is a namesake.
+    pages["https://boltworks.com/"] = front("Bolt Works", "seller of bolts from Leeds", "Nobody has an office here.")
+    event, _ = examine(check=lambda user: facts_of(site="other" if "ITS WEBSITE boltworks.com" in user else "same"))
+    assert event and event.website == "boltworksglobal.com"
+    # An address with the name and somebody else's headline: the model is not even asked.
+    pages["https://boltworks.com/"] = front("Papers", "papers of Leeds on makers of bolts", "Bolt Works, office, lease")
+    event, _ = examine()
+    assert event and event.website == "boltworksglobal.com"
+    pages["https://boltworks.com/"] = front("Bolt Works", "seller of bolts from Leeds", "Nobody has an office here.")
+    # When neither is surely the company's own, the link decides.
+    event, _ = examine(check={"site": "open"})
+    assert event and event.website == "boltworksglobal.com"
+    assert examine(check={"site": "other"}) == (None, "boltworksglobal.com is not its website")
 
 
 def test_its_website_is_searched_for_when_the_name_does_not_lead_there(pages, web):

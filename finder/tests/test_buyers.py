@@ -126,7 +126,8 @@ def test_a_company_with_a_reason(web):  # noqa: F811
     answer = finder().find("https://www.shine.com/en", events=[event().as_dict()])
     [one] = answer.companies
     assert (one.company, one.website, one.kind, one.date) == ("Bolt Works", "boltworks.com", "expansion", ago(3).isoformat())  # fmt: skip
-    assert one.why.startswith("It needs its new office") and one.sure == "sure"
+    assert one.why.startswith("It may need its new office")  # our conclusion, so "may"
+    assert one.sure == "sure"
     assert answer.found and answer.days == 14 and answer.cost_usd == answer.model_usd > 0
     assert answer.searches == 0 and not web["words"]  # the pool was enough
 

@@ -29,8 +29,8 @@ export interface Kind<A> {
   keepFound: number;
   keepNothing: number;
   fields(input: Raw): Fields;
-  /** Where one call of the finder is not enough. */
-  ask?(env: Env, kind: Kind<A>, ask: FinderAsk): Promise<FinderResult<A>>;
+  /** Where one call of the finder is not enough. `fresh`: the caller wants no copy. */
+  ask?(env: Env, kind: Kind<A>, ask: FinderAsk, fresh: boolean): Promise<FinderResult<A>>;
   /** Checks what the finder said and cuts it to size. Null = not a usable answer. */
   tidy(body: Raw, website: string): A | null;
   /** Is this worth its price? */

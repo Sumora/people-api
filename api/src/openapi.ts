@@ -3,7 +3,7 @@ import { FACT_NAMES, SIZES, type FactName } from "./kinds/company";
 import { BUYER_DAYS, MOST_BUYERS, REASON_KINDS } from "./kinds/buyers";
 import { DAYS, MOST_SIGNALS, SIGNAL_KINDS } from "./kinds/signals";
 import type { KindName } from "./kinds";
-import { NAMES, PRODUCT, WORDS, example, numbers } from "./words";
+import { NAMES, PRODUCT, READ_FIRST, WORDS, example, numbers } from "./words";
 
 /** The description of every address under /v1. A test calls the API and holds its answers against this. */
 const text = (description: string, example?: string) => ({ type: "string", description, ...(example && { example }) });
@@ -316,9 +316,9 @@ export const openapi = (env: Env, origin: string) => ({
             what: text("What happened there, in one sentence."),
             kind: { enum: REASON_KINDS },
             date: { type: "string", format: "date", description: "The day on which it became public." },
-            source: uri("The page that says so."),
+            source: uri("The page that says so. Its address can contain the name of a person."),
             title: text("The title of that page."),
-            why: text("Why it needs now what the seller sells. This is a conclusion, not a quote."),
+            why: text(`Why it may need now what the seller sells. ${READ_FIRST}`),
             sure: how,
           }),
         },

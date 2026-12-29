@@ -67,15 +67,17 @@ export const buyers: Kind<Buyers> = {
 
   fields: (input) => ({ days: daysOf(input.days, BUYER_DAYS) }),
 
-  /** First the seller, which is known for 30 days; then the events that could fit it; and then the finder chooses among them. */
-  async ask(env, kind, ask) {
+  /** First the seller, which is known for 30 days, or for one where a fresh answer is wanted; then the events that could fit it; and then the finder chooses among them. */
+  async ask(env, kind, ask, fresh) {
     const { website } = ask;
-    let kept = await sellerOf(env, website);
-    const isNew = kept === null;
+    let kept = await sellerOf(env, website, fresh ? DAY : undefined);
+    let isNew = kept === null;
     let first: Said | null = null;
     if (!kept) {
       first = await sayTo(env, "/seller", JSON.stringify({ website, pool: ask.pool, search: ask.search }));
       kept = first?.status === 200 ? object(first.body.kept) : null;
+      // A website that is shut today, but was read before.
+      if (fresh && first?.status === 200 && !kept?.selling && (kept = await sellerOf(env, website))) isNew = false;
       // It is no website, or the finder had trouble with it.
       if (!first || first.status !== 200 || !kept?.selling) return resultOf(kind, website, first);
     }
@@ -88,7 +90,7 @@ export const buyers: Kind<Buyers> = {
     if (first && result.bill.cost !== null) result.bill = { cost: result.bill.cost + (first.bill.cost ?? 0), model: (result.bill.model ?? 0) + (first.bill.model ?? 0), searches: result.bill.searches + first.bill.searches };
     if (result.kind !== "answer" || !said) return result;
     await keepSeller(env, website, said.body.kept, isNew);
-    await keepStories(env, said.body.stories);
+    await keepStories(env, said.body.stories, true);
     const never = await neverNamed(env, result.answer.companies.map((c) => c.website));
     if (never.size) result.answer.companies = result.answer.companies.filter((c) => !never.has(c.website));
     return result;

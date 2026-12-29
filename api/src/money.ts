@@ -24,7 +24,9 @@ export async function reserve(env: Env, accountId: string, id: string, price: nu
   ]);
   const held = line!.results[0];
   if (held) return Math.abs(held.delta_micro);
-  const left = await balance(env, accountId);
+  const { left, waiting } = (await env.DB.prepare("SELECT balance_micro AS left, (SELECT COALESCE(-SUM(delta_micro), 0) FROM ledger WHERE account_id = ?1 AND state = 'reserved') AS waiting FROM accounts WHERE id = ?1").bind(accountId).first<{ left: number; waiting: number }>()) ?? { left: 0, waiting: 0 };
+  // Not used up, only held: a question for buyers holds the price of ten companies until it knows how many there are.
+  if (left < least && left + waiting >= least) throw slowDown("Another question of yours is still running and holds what is left of your credit. What it does not need is yours again when it ends. Please wait a few seconds.", 10);
   if (left < least) {
     const own = whole(env.OWN_KEY_PRICE_MICRO, "OWN_KEY_PRICE_MICRO");
     throw new ApiError(

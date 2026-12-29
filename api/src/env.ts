@@ -114,6 +114,9 @@ export const RULES = {
   /** One piece of work for the collector: so many stories are checked, with so many searches and so much money at the most. */
   storiesAtOnce: 8,
   searchesAtOnce: 24,
+  /** So many stories that one question found on its way are kept, for so many days, to be checked last. */
+  storiesOfQuestion: 5,
+  keepAskedDays: 3,
   collectWorstMicro: 30_000,
   collectSeconds: 100,
   bodyBytes: 10_240,

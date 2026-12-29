@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUYERS, NO_BUYERS, SELLER, SHOP, askFor, bearer, booksAreRight, buyer, call, elsewhere, env, fakes, join, setCredit } from "./help";
+import { ANN, BUYERS, NO_BUYERS, SELLER, SHOP, askFor, bearer, booksAreRight, buyer, call, elsewhere, env, fakes, join, setCredit } from "./help";
 
 /** One price for each company in the answer. It chooses from the pool of events (events.test.ts). */
 const PRICE = 5_000;
@@ -76,9 +76,9 @@ describe("/v1/buyers", () => {
     const told = { ...BUYERS, companies: [buyer({ why: "Ann Lee's team needs it." }), buyer({ company: "Molar", website: "molar.com", title: "Ann Lee opens a practice" })] };
     fakes.finder = () => told;
     expect((await askFor("buyers", key)).body.companies).toHaveLength(2);
-    // For her company only: the other one can have another Ann Lee. The kept copy is looked through again.
+    // For her company only: the other one can have another Ann Lee. The kept copy speaks of her, so it is gone.
     await leaveOut("Ann Lee", "brightsmile.com");
-    expect((await askFor("buyers", key)).body).toMatchObject({ cached: true, companies: [{ company: "Molar" }], charged_usd: 0.005 });
+    expect((await askFor("buyers", key)).body).toMatchObject({ cached: false, companies: [{ company: "Molar" }], charged_usd: 0.005 });
     await leaveOut("Ann Lee", "acme.com");
     expect((await askFor("buyers", key, "acme.com&fresh=1", { env: roomy })).body).toMatchObject({ found: false, companies: [], why: "left_out", charged_usd: 0 });
   });
@@ -105,6 +105,28 @@ describe("the money of a question for buyers", () => {
     expect((await askFor("buyers", key)).body).toMatchObject({ charged_usd: 0.012, credit_left_usd: 0 });
     await setCredit(PRICE - 1);
     expect(await askFor("buyers", key, "b.com")).toMatchObject({ status: 402, body: { error: "credit_used_up" } });
+  });
+
+  it("says wait, not used up, to another question while the credit is only held", async () => {
+    const { key } = await join();
+    await setCredit(50_000);
+    let second: Awaited<ReturnType<typeof askFor>> | null = null;
+    fakes.finder = async (_, path) => {
+      if (path === "/buyers") second = await askFor("who", key);
+      return path === "/seller" ? SELLER : path === "/find" ? ANN : BUYERS;
+    };
+    await askFor("buyers", key);
+    expect(second).toMatchObject({ status: 429, body: { error: "slow_down", message: expect.stringMatching(/still running/) } });
+    expect(Number(second!.headers.get("retry-after"))).toBeGreaterThan(0);
+    // Afterwards there is enough, and when there is not, it says so.
+    expect((await askFor("who", key)).status).toBe(200);
+    await setCredit(10_000);
+    fakes.finder = async (_, path) => {
+      if (path === "/buyers") second = await askFor("who", key);
+      return path === "/seller" ? SELLER : path === "/find" ? ANN : BUYERS;
+    };
+    await askFor("buyers", key, "b.com");
+    expect(second).toMatchObject({ status: 402, body: { error: "credit_used_up" } });
   });
 
   it("cannot spend the same credit twice in parallel", async () => {

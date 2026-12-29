@@ -4,7 +4,7 @@ import type { KindName } from "../kinds";
 import { SIZES, type FactName } from "../kinds/company";
 import { BUYER_DAYS, MOST_BUYERS, REASON_KINDS } from "../kinds/buyers";
 import { DAYS, MOST_SIGNALS, SIGNAL_KINDS } from "../kinds/signals";
-import { NAMES, NETWORKS, PRODUCT, WORDS, numbers, readable } from "../words";
+import { NAMES, NETWORKS, PRODUCT, READ_FIRST, WORDS, numbers, readable } from "../words";
 import { forAgent, ownSearch, page, terminal, ways, withKey } from "./layout";
 import { real } from "./real";
 
@@ -70,19 +70,19 @@ ${rows([
   ["sure", "“sure” or “likely”, see below."],
   ["looked_at", "Where we looked."],
 ])}`,
-  buyers: html`<p>All day we collect what has just happened at companies, from official registers and from the news, and check each event once: is it true, is it new, whose website is that? When you ask, we read what you sell and to whom, and choose the companies whose news makes them need it. There are at most ${MOST_BUYERS} <code>companies</code>, the strongest reason first. Often there are fewer, because we leave out what we cannot prove.</p>
+  buyers: html`<p>All day we collect what has just happened at companies, from official registers and from the news, and check each event once: is it true, is it new, whose website is that? When you ask, we read what you sell and to whom, and choose the companies that may need it now because of their news. There are at most ${MOST_BUYERS} <code>companies</code>, the strongest reason first. Often there are fewer, because we leave out what we cannot prove.</p>
 ${rows([
   ["seller", "What we think you sell, and to whom. Look here first: if this is wrong, so is the rest."],
-  ["company, website", "Who could buy, and its own website. No names of people. For those, ask the People API."],
+  ["company, website", "Who could buy, and its own website. For the person to write to, ask the People API."],
   ["what", "What happened there, in one sentence."],
   ["kind", `One of: ${REASON_KINDS.join(", ")}.`],
   ["date", "The day on which it became public: 2026-12-27."],
-  ["source, title", "The page that says so."],
-  ["why", "Why they need now what you sell. This is our conclusion, not a quote, so judge it yourself."],
+  ["source, title", "The page that says so. We leave the names of people out of all texts, but the address of a page can contain one."],
+  ["why", READ_FIRST],
   ["sure", "“sure” or “likely”, see below."],
   ["looked_at", "Where we looked."],
 ])}
-<p>For a rare trade we also search while you wait, and that takes longer. The same question gives the same companies until something new happens. This question is new and has not been tested in public yet.</p>`,
+<p>For a rare trade we also search while you wait, and that takes longer. The same question gives the same companies until something new happens. It has not been tested in public yet.</p>`,
 };
 
 const COMMON: Row[] = [

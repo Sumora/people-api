@@ -2,7 +2,7 @@ import type { Ctx } from "./env";
 import { RULES, providers } from "./env";
 import { BUYER_DAYS, MOST_BUYERS, REASON_KINDS } from "./kinds/buyers";
 import { SIGNAL_KINDS, DAYS, MOST_SIGNALS } from "./kinds/signals";
-import { NAMES, NETWORKS, PRODUCT, WORDS, example, numbers, readable } from "./words";
+import { NAMES, NETWORKS, PRODUCT, READ_FIRST, WORDS, example, numbers, readable } from "./words";
 
 /** The files made for programs and models. */
 
@@ -31,7 +31,7 @@ Nothing found is free, and so is every error. When your own web search key paid 
 ## Good to know
 
 - Signals and buyers take "days", from ${DAYS.least} to ${DAYS.most} (signals ${DAYS.usual}, buyers ${BUYER_DAYS.usual} if you say nothing).
-- For buyers, send the website of the company that SELLS, usually your user's own. We choose from events that were collected and checked before you asked, so ask again tomorrow: the pool changes every day.
+- For buyers, send the website of the company that SELLS, usually your user's own. We choose from events that were collected and checked before you asked, so ask again tomorrow: the pool changes every day. ${READ_FIRST}
 - "sure" means nothing spoke against it. "likely" means: look at the source yourself. Answers can be wrong, so always show the source.
 - No private e-mail addresses, no private phone numbers, no lists of people.
 - ${NETWORKS}
@@ -85,7 +85,7 @@ ${NAMES.map((k) => `### /v1/${k}\n\n\`\`\`json\n${readable(example(c.env, k))}\n
 - \`sure\` is "sure" or "likely". Tell the user which, and give them the \`source\`. With "likely", open the source first.
 - A fact that nobody could prove is not there. Say that it is not known. Do not fill it in yourself.
 - There are at most ${MOST_SIGNALS} signals, the newest first. \`kind\` is one of: ${SIGNAL_KINDS.join(", ")}.
-- There are at most ${MOST_BUYERS} \`companies\` that could buy, the strongest reason first. Check \`seller\` first: it says what we think your user sells. \`why\` is our conclusion, the event in \`what\` is what the source says. Show both and let your user judge. \`kind\` is one of: ${REASON_KINDS.join(", ")}.
+- There are at most ${MOST_BUYERS} \`companies\` that could buy, the strongest reason first. Check \`seller\` first: it says what we think your user sells. \`why\` is our conclusion, so read the page before you write; the event in \`what\` is what the source says. Show both and let your user judge. \`kind\` is one of: ${REASON_KINDS.join(", ")}.
 - \`found: false\` is an answer too: nothing could be proved, \`why\` says why, and it was free. Say so. Do not guess.
 - \`why: "left_out"\` means that a person asked not to be shown. Do not look for them elsewhere.
 - ${NETWORKS}

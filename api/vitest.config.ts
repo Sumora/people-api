@@ -19,6 +19,7 @@ export default defineConfig({
           POOL_USD_PER_DAY: "2.50", ACCOUNT_POOL_USD_PER_DAY: "0.30", FREE_MISSES_PER_DAY: "15",
           EVENT_SEARCHES_PER_DAY: "", // off, but for events.test.ts
           MIGRATIONS: await readD1Migrations("./migrations"),
+          DEPLOY_MD: readFileSync("DEPLOY.md", "utf8"),
           HASH_SALT: "test-salt-test-salt-test",
           FINDER_SECRET: "test-secret-test-secret",
           FINDER_URL: "http://finder.test",

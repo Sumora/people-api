@@ -1,5 +1,5 @@
 -- What has just happened at companies, collected and checked once for everybody. "Buyers" chooses from it.
--- No names of people are in here.
+-- The texts name no person. The address of a page can contain a name, so "Leave me out" looks there too.
 CREATE TABLE events (
   id         TEXT PRIMARY KEY,              -- the company and the kind of event
   state      TEXT NOT NULL,                 -- found: a headline says so | in: checked, and good | out: checked, and not good
@@ -8,8 +8,9 @@ CREATE TABLE events (
   lands      TEXT NOT NULL DEFAULT '',      -- ",US,GB,"
   needs      TEXT NOT NULL DEFAULT '',      -- ",leaders,insurance,": what it makes the company get, and what is usual after it
   day        TEXT,                          -- YYYY-MM-DD: when it first became public
-  no         TEXT,                          -- why it is out
-  tries      INTEGER NOT NULL DEFAULT 0,
+  no         TEXT,                          -- why it is out, without any address
+  tries      INTEGER NOT NULL DEFAULT 0,    -- counted before each one, so that nothing is asked for ever
+  asked      INTEGER NOT NULL DEFAULT 0,    -- 1: a question found it on its way. Checked last
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
 ) WITHOUT ROWID;

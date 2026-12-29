@@ -15,7 +15,7 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
@@ -111,10 +111,6 @@ class Desk:
         proof, no = self._proved_day(story, telling)
         if not proof:
             return None, no
-        website, about, linked = self._website(story, proof, around)
-        if not website:
-            down = self.search and self.search.trouble
-            return None, "nobody could look for its website" if down else "its website was not found"
         page = proof.told
         shown = f"{page.title}. {page.text[:1_900]} {page.before[:200]}" if page else f"{story.title}. {story.text}"
         others = "\n".join(
@@ -122,13 +118,20 @@ class Desk:
             for one in telling[:6]
             if one.url != proof.source
         )
-        known = facts.check(self.model, story, shown, others, website, about, self.since, self.until)
+        website, known, no = "", None, ""
+        for website, about, linked in self._websites(story, proof, around):
+            known = facts.check(self.model, story, shown, others, website, about, self.since, self.until)
+            if not known:
+                return None, "nobody could look at it again"
+            is_its = known.said["site"]
+            no = known.no or ("" if is_its == "same" or linked or proof.own else f"{website} is not surely its website")
+            if is_its == "same" or (known.no and is_its != "other"):
+                break
         if not known:
-            return None, "nobody could look at it again"
-        if known.no:
-            return None, known.no
-        if known.said["site"] != "same" and not linked and not proof.own:
-            return None, f"{website} is not surely its website"
+            down = self.search and self.search.trouble
+            return None, "nobody could look for its website" if down else "its website was not found"
+        if no:
+            return None, no
         its = known.said
         title = page.title if page else story.title
         title = plain_marks(title)[:160]
@@ -297,7 +300,7 @@ class Desk:
             in_title = _marks(event.what, names).keys() & _stems(one.title)
             tells = also_tells(event, one.title, one.text, names) or (at in alike and in_title)
             if tells and self._is_old_indeed(one, story.company):
-                return f"told before: {one.url}"
+                return "told before"  # not where: an address can contain the name of a person
         return ""
 
     def _is_older(self, one: Found) -> bool:
@@ -316,25 +319,43 @@ class Desk:
 
     # Its website.
 
-    def _website(self, story: Story, proof: Proof, around: list[Found]) -> tuple[str, str, bool]:
-        """The company's own website, what it says of itself, and whether the news itself links it. Empty when it is not found."""
+    def _websites(self, story: Story, proof: Proof, around: list[Found]) -> Iterator[tuple[str, str, bool]]:
+        """The company's own website, what it says of itself, and whether the news itself links it. An address that is exactly the name comes first when it
+        proves itself, for the news can link somebody else with the same name. Then it can be a namesake too, so what the news links comes second."""
         text = f"{story.title} {story.text} {proof.told.text if proof.told else ''}"
         guessed = [
             (one, False) for one in dict.fromkeys([story.site, *_guesses(story)]) if one and not web.is_silent(one)
         ]
-        some = list(dict.fromkeys([*self._linked(story, proof)[:MOST_TRIED], *guessed]))
+
+        def by_name(it: tuple[str, bool]) -> bool:
+            return not _is_the_name(it[0], story.company)
+
+        links = sorted(self._linked(story, proof), key=by_name)[:MOST_TRIED]
+        some = sorted(dict.fromkeys([*links, *guessed]), key=by_name)
         opening = [self.start(self._proved, story, website, linked, text) for website, linked in some]
         ends = time.monotonic() + 9.0
-        for (_, linked), proving in zip(some, opening, strict=True):
+        found, last = 0, None
+        for (website, linked), proving in zip(some, opening, strict=True):
             if its := self.wait(proving, ends - time.monotonic(), None):
-                return *its, linked
+                by_its_name = _is_the_name(website, story.company)
+                if by_its_name and not linked and not names_company(its[1].rpartition(" | ")[0], story.company):
+                    last = last or its  # an address for sale has the name too, but no headline that says it
+                    continue
+                yield *its, linked
+                found += 1
+                if found == 2 or not by_its_name:
+                    return
+        if last and not found:
+            yield *last, False
+        if last or found:
+            return
         if its := self._website_among(story, around, text):
-            return *its, False
+            yield *its, False
+            return
         if self.search and not self.frugal:
             words = f"{short(story.company)} {story.what.removeprefix(story.company)[:60]} company official website"
             if its := self._website_among(story, [Found(*one, None) for one in self.search.find(words, "", 10)], text):
-                return *its, False
-        return "", "", False
+                yield *its, False
 
     def _website_among(self, story: Story, found: list[Found], text: str) -> tuple[str, str] | None:
         """Its website among the results of a search, by the address and by what stands there."""
@@ -404,7 +425,7 @@ class Desk:
             return None
         if not linked and not story.firm:
             # An address that is the very name needs less: the model still looks at both.
-            named_so = joined(website.partition(".")[0]) == key(story.company) and len(words) > 200
+            named_so = _is_the_name(website, story.company) and len(words) > 200
             if not self._is_about(words if named_so or website == story.site else " ".join(its.words), story, text):
                 return None
         return registrable(its.page.url), f"{title} | {description[:300]} | {words[:600]}"
@@ -477,6 +498,7 @@ _JOBS = re.compile(r"/(?:jobs?|careers?|vacanc\w+|positions?)/|greenhouse|lever\
 #: So speak the websites of others about it.
 _NOT_ITS_OWN = re.compile(
     r"\bunofficial\b|\bnot (?:affiliated|associated) with\b|\bdomain (?:is )?for sale\b|\bbuy this domain\b|\bnamebright\b|\bparked (?:free|domain)\b"
+    r"|\breserved domain\b|\blease-to-own\b|\bdomain registered with\b|\bdefault parallels plesk\b"
     r"|\b(?:web)?site (?:is )?(?:currently )?under construction\b|\bindex of /|\bwebsite (?:is )?coming soon\b",
     re.I,
 )
@@ -484,6 +506,10 @@ _NOT_ITS_OWN = re.compile(
 
 def _stems(text: str) -> set[str]:
     return {word[:6] for word in fold(text).split()}
+
+
+def _is_the_name(website: str, company: str) -> bool:
+    return joined(website.partition(".")[0]) == key(company)
 
 
 def _is_tail(letters: str) -> bool:

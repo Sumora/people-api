@@ -59,8 +59,8 @@ The other vars: `PRICE_WHO_MICRO`, `PRICE_COMPANY_MICRO`, `PRICE_SIGNALS_MICRO`,
 
 | Var | What it is |
 | - | - |
-| `EVENT_SEARCHES_PER_DAY` | web searches for the pool in a day, for all together. `"400"` is a good start. `"0"`: only the registers fill it. Without this var nothing is collected, and `/v1/buyers` names nobody |
-| `EVENT_MODEL_USD_PER_DAY` | what the model may cost for it in a day. `"1.50"` if you say nothing |
+| `EVENT_SEARCHES_PER_DAY` | web searches for the pool in a day, for all together. `"200"` is a good start, more when people use it. `"0"`: only the registers fill it. One check may take 24, so `"1"` to `"23"` count as 24. Without this var nothing is collected, and `/v1/buyers` names nobody |
+| `EVENT_MODEL_USD_PER_DAY` | what the model may cost for it in a day. `"1.00"` if you say nothing. One piece of work may take 3 cents, so with less than that nothing is collected |
 
 Both are spread evenly over the day, and are not taken from the pool of free searches. The finder's container needs a search of its own for this (`FINDER_ENV_...`, below); without one only the registers work. They are free and need no key: the FDA, ClinicalTrials.gov, NIH RePORTER, USAspending, TED of the European Union and the British Find a Tender. The register of the American SEC wants an address in every question at which it can reach you: set `FINDER_ENV_SEC_CONTACT` to one, or leave it out and the SEC is not asked. After two weeks the pool is full.
 
@@ -186,7 +186,7 @@ $RUN "SELECT id FROM accounts a WHERE balance_micro <> COALESCE((SELECT SUM(delt
 ```
 
 - **Stop everything:** `API_ON` to `"off"` and deploy. "Leave me out", signing in to an account that exists, deleting it, and messages about payments keep working.
-- **Go back:** `npx wrangler rollback -c wrangler.prod.jsonc`. The database does not go back with it: a version from before `0002_limits.sql` cannot send codes any more. A version from before `0003_apps.sql` does not know connected apps: if somebody deletes their account there, their app stays in the database and its tokens work again after the next deploy. So end all apps right after going back, everybody signs in again later: `$RUN "DELETE FROM apps; DELETE FROM app_tokens; DELETE FROM app_codes"`.
+- **Go back:** `npx wrangler rollback -c wrangler.prod.jsonc`. The database does not go back with it: a version from before `0002_limits.sql` cannot send codes any more. A version from before `0003_apps.sql` does not know connected apps: if somebody deletes their account there, their app stays in the database and its tokens work again after the next deploy. So end all apps right after going back, everybody signs in again later: `$RUN "DELETE FROM apps; DELETE FROM app_tokens; DELETE FROM app_codes"`. A version from before `0004_events.sql` does not know buyers: the account page of everybody who asked for some breaks with a 500, and "Leave me out" does not reach the pool any more. So delete both right after going back: `$RUN "DELETE FROM questions WHERE kind = 'buyers'; DELETE FROM events; DELETE FROM sellers"`. The credit stays right, and the pool fills again after the next deploy.
 - **New list of throw-away mail domains:** `npm run throwaway`, look at the change, deploy.
 - **Cron:** every 5 minutes stuck reservations are given back; every hour old answers, logs, codes, sessions and apps that nobody used for 60 days are deleted. "Leave me out" sends 30 mails a day at most. What is above that comes as one list after midnight UTC.
 - **A new version with a new file in `migrations/`:** apply the migrations first, then deploy at once.

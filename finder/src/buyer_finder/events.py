@@ -1,7 +1,7 @@
 """One event at one company, on its way from a headline to the pool.
 
 Story   what a headline or a register tells, not yet checked
-Event   what stands in the pool: checked once for everybody, without the name of any person"""
+Event   what stands in the pool: checked once for everybody. Its texts name no person; the address of its page can"""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ KINDS = ("funding", "launch", "expansion", "leadership", "partnership", "custome
 
 @dataclass
 class Story:
-    """What somebody says has happened. It holds no person's name, for it is kept until it is checked."""
+    """What somebody says has happened. Its texts hold no person's name, for it is kept until it is checked."""
 
     company: str
     what: str

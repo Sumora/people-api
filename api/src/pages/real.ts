@@ -70,7 +70,7 @@ const SAID: Record<KindName, Record<string, unknown>> = {
         date: "2026-12-15",
         source: "https://securitybrief.com.au/story/aurascape-raises-usd-55-million-for-ai-security-platform",
         title: "Aurascape raises USD $55 million for AI security platform",
-        why: "It needs to hire sales and customer success staff to grow its teams after raising USD $55 million in Series B funding.",
+        why: "It may need to hire sales and customer success staff to grow its teams after raising USD $55 million in Series B funding.",
         sure: "sure",
       },
     ],

@@ -52,7 +52,7 @@ buyer-finder --collect 400          # fills the pool, with at most 400 web searc
 buyer-finder your-company.com
 ```
 
-**The pool.** `--collect` asks official registers, which need no search and no key, and then searches the news, one kind of event, trade and country at a time (`plan.py`: add yours). Each story is then checked by itself: is the company's own website found and does it name the company, on which day did it first become public, was the very same told before these days, do a second website or the company itself agree? A page that only collects deals proves nothing. What holds is one row: who, what, where, when, the proof, and what such an event makes a company buy. No names of people. Rows leave after 30 days.
+**The pool.** `--collect` asks official registers, which need no search and no key, and then searches the news, one kind of event, trade and country at a time (`plan.py`: add yours). Each story is then checked by itself: is the company's own website found and does it name the company, on which day did it first become public, was the very same told before these days, do a second website or the company itself agree? A page that only collects deals proves nothing. What holds is one row: who, what, where, when, the proof, and what such an event makes a company buy. The texts name no person; the address of the page can. Rows leave after 30 days.
 
 **A question.** It reads your website: what you sell, to whom, where, and after which events somebody needs exactly that. Code picks the events that could fit, a model chooses among them, and looks at each once more: could this company be your customer, and does the need follow from the event? For a rare trade of which the pool knows little it searches a few times itself.
 

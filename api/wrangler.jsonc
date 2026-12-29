@@ -54,8 +54,8 @@
     "OWN_KEY_MISSES_PER_DAY": "100",
     // The pool of events that "buyers" chooses from: web searches in a day for all together, and what
     // our model may cost for it. "0" searches: only official registers fill it. See DEPLOY.md.
-    "EVENT_SEARCHES_PER_DAY": "400",
-    "EVENT_MODEL_USD_PER_DAY": "1.50",
+    "EVENT_SEARCHES_PER_DAY": "200",
+    "EVENT_MODEL_USD_PER_DAY": "1.00",
     "NEW_ACCOUNTS_PER_DAY": "100",
     "CODE_MAILS_PER_DAY": "300",
     // Credit packs: what somebody pays and what they get. "product" is a one-time product at Dodo

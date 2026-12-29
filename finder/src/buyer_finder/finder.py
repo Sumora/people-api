@@ -18,6 +18,7 @@ the same question gives the same companies."""
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -41,6 +42,9 @@ from .events import Event, Story
 from .names import key, plain_marks, same_company
 from .proof import NOBODY_THERE, Desk
 from .question import Selling, Verdict
+
+#: The reason is a conclusion, so nobody is told that somebody needs it.
+_IT_NEEDS = re.compile(r"^It (?:now )?needs\b")
 
 __all__ = ["Answer", "Company", "Finder", "NotAWebsite", "Seller"]
 
@@ -326,7 +330,7 @@ class _Run:
                 one.day,
                 one.source,
                 one.title,
-                self.judged[one.id].why,
+                _IT_NEEDS.sub("It may need", self.judged[one.id].why),
                 one.sure,
             )
             for one in events

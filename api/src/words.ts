@@ -77,8 +77,8 @@ export const WORDS: Record<KindName, Words> = {
     tool: "find_buyers",
     asks: "Who has a reason to buy from you now?",
     sentence: "Who could buy from",
-    gives: "Up to ten companies to which something happened lately that makes them need what you sell, each with the day, the reason and the page that says so. No names of people.",
-    brief: "Companies that need what you sell now, each with the reason and the day.",
+    gives: "Up to ten companies that may need what you sell, because something happened there lately, each with the day, the reason and the page that says so. The texts name no person, but a link can contain a name.",
+    brief: "Companies that may need what you sell now, each with the reason and the day.",
     paid: "for each company that is named",
     whose: "your own website, or the one of the company that sells",
     unit: "each company that is named",
@@ -86,6 +86,9 @@ export const WORDS: Record<KindName, Words> = {
   },
 };
 export const NAMES = Object.keys(WORDS) as KindName[];
+
+/** Said wherever companies are named that could buy. ask.js says the same. */
+export const READ_FIRST = "New. The reason is our conclusion, so read the page before you write.";
 
 /** Said on every page that says what this does not do. */
 export const NETWORKS = "We do not open LinkedIn, Facebook, Instagram, X or Reddit. A web search can show a line from them, and then we link to it.";
@@ -184,7 +187,7 @@ const SAID: Record<KindName, () => Record<string, unknown>> = {
         date: day(4),
         source: "https://brightsmile.example/news/denver",
         title: "Hello, Denver",
-        why: "It needs one booking system for all three practices.",
+        why: "It may need one booking system for all three practices.",
         sure: "sure",
       },
     ],

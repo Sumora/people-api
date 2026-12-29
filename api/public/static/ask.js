@@ -10,6 +10,8 @@ export const el = (tag, text, attrs = {}) => {
 };
 export const dollars = (n) => `$${n.toFixed(n === 0 || Math.round(n * 1000) % 10 === 0 ? 2 : 3)}`;
 
+/** The same as READ_FIRST in words.ts. */
+const READ_FIRST = "New. The reason is our conclusion, so read the page before you write.";
 const LEFT_OUT = "A person at this company asked not to be shown.";
 const NOTHING = { who: "Nobody could be named", company: "Nothing could be proved", signals: "No news could be proved", buyers: "No company with a proved reason" };
 const FACTS = {
@@ -20,7 +22,7 @@ const DOES = {
   who: ["Reading who they say they are", "Looking for a page that proves it", "Checking that they are still there"],
   company: ["Reading its own pages", "Looking for the imprint", "Keeping only what a page proves"],
   signals: ["Reading its news and open jobs", "Looking at the date of each", "Leaving out what is old"],
-  buyers: ["Reading what you sell", "Looking through what just happened", "Who of them needs that now?", "Checking each reason", "Leaving out what does not hold"],
+  buyers: ["Reading what you sell", "Looking through what just happened", "Who of them may need that now?", "Checking each reason", "Leaving out what does not hold"],
 };
 
 const box = (tag, cls, ...parts) => {
@@ -31,6 +33,8 @@ const box = (tag, cls, ...parts) => {
 const short = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 /** Our API gives out only http(s) addresses, and we look once more. */
 const linkTo = (url, text) => (/^https?:\/\//.test(url) ? el("a", text ?? short(url), { href: url, rel: "noopener noreferrer nofollow", target: "_blank" }) : "");
+/** Only whose page it is: the rest of an address can contain the name of a person. */
+const host = (url) => short(url).split(/[/?#]/)[0];
 const likely = (sure) => (sure === "sure" ? "" : "Likely, so look at the page. ");
 const day = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const near = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -64,7 +68,8 @@ const REST = {
   ],
   buyers: (a) => [
     a.seller.what && el("p", `We think this is what you sell: ${a.seller.what}`, { class: "why" }),
-    box("ul", "news", ...a.companies.map((c) => box("li", "", el("time", near(c.date), { datetime: c.date, title: day(c.date) }), box("div", "", box("strong", "", linkTo(`https://${c.website}`, c.company)), ` ${c.why}`, box("small", "", `${c.what} `, likely(c.sure), "Proof: ", linkTo(c.source)))))),
+    box("ul", "news", ...a.companies.map((c) => box("li", "", el("time", near(c.date), { datetime: c.date, title: day(c.date) }), box("div", "", box("strong", "", linkTo(`https://${c.website}`, c.company)), ` ${c.why}`, box("small", "", `${c.what} `, likely(c.sure), "Proof: ", linkTo(c.source, host(c.source))))))),
+    el("p", READ_FIRST, { class: "proof" }),
   ],
 };
 
@@ -74,6 +79,9 @@ export function board(done) {
   const result = $("result");
   const picked = () => form.querySelector("[name=kind]:checked");
   const days = $("days-row");
+  const field = $("website");
+  const label = form.querySelector("[for=website]");
+  const usualWords = [field.placeholder, label.textContent];
   const show = (...parts) => result.replaceChildren(box("div", "", ...parts));
   const big = (text, cls = "") => box("p", text.length > 34 ? "big long" : "big", el("span", text, cls ? { class: cls } : {}));
   /** What stands there before anybody asks. */
@@ -82,7 +90,10 @@ export function board(done) {
     show(el("p", gives, { class: "gives" }), el("p", after, { class: "fine" }));
   };
   const turn = () => {
-    const usual = picked().dataset.days;
+    const { days: usual, own } = picked().dataset;
+    // Who could buy is asked about their own website, so our example must not stand there.
+    if (own && field.value === usualWords[0]) field.value = "";
+    [field.placeholder, label.textContent] = own ? ["your own website", "Your own website"] : usualWords;
     if (!days) return;
     days.hidden = !usual;
     if (usual) $("days").value = usual;
@@ -94,12 +105,13 @@ export function board(done) {
   });
   if (picked().value !== "who") turn(), hello(); // a browser may remember what was picked before
 
-  onSubmit(form, $("ask-say"), $("website"), async () => {
+  onSubmit(form, $("ask-say"), field, async () => {
     const kind = picked().value;
     // An empty box asks for the example, but never at the cost of an account.
-    if (form.dataset.to === "/try") $("website").value ||= $("website").placeholder;
-    const website = $("website").value.trim();
-    if (!website) throw Object.assign(new Error("Type the website of a company, like acme.com."), { status: 400 });
+    const { own } = picked().dataset;
+    if (form.dataset.to === "/try" && !own) field.value ||= field.placeholder;
+    const website = field.value.trim();
+    if (!website) throw Object.assign(new Error(own ? "Type your own website, like acme.com." : "Type the website of a company, like acme.com."), { status: 400 });
     result.setAttribute("aria-busy", "true");
     const clock = el("span", "", { "aria-hidden": "true" });
     const now = el("p", "", { class: "gives" });

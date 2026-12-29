@@ -15,9 +15,11 @@ export function board(c: Ctx, o: { to: "/v1" | "/try"; help: Html }): Html {
   const after = (k: KindName) => `${n.price[k][0]!.toUpperCase()}${n.price[k].slice(1)}${KINDS[k].most ? ` ${WORDS[k].paid}` : ""}, nothing if nothing is found.`;
   const days: Partial<Record<KindName, number>> = { signals: DAYS.usual, buyers: BUYER_DAYS.usual };
   const gives = (k: KindName) => (k === "buyers" ? `Type your own website. ${WORDS[k].brief}` : WORDS[k].gives);
+  // Without an account three are enough to choose from. The fourth is in the API, the tools and on the account page.
+  const names = o.to === "/try" ? NAMES.filter((k) => k !== "signals") : NAMES;
   return html`<div class="board">
 <form id="ask" data-to="${o.to}" novalidate>
-<fieldset class="tabs"><legend class="sr">What do you want to know?</legend>${NAMES.map((k, i) => html`<label><input type="radio" name="kind" value="${k}" data-gives="${gives(k)}" data-after="${after(k)}"${days[k] && html` data-days="${days[k]}"`}${i === 0 && html` checked`}><span>${WORDS[k].tab}</span></label>`)}</fieldset>
+<fieldset class="tabs"><legend class="sr">What do you want to know?</legend>${names.map((k, i) => html`<label><input type="radio" name="kind" value="${k}" data-gives="${gives(k)}" data-after="${after(k)}"${days[k] && html` data-days="${days[k]}"`}${k === "buyers" && html` data-own="1"`}${i === 0 && html` checked`}><span>${WORDS[k].tab}</span></label>`)}</fieldset>
 <label class="sr" for="website">The company's website</label>
 ${pill(html`<input id="website" name="website" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${o.to === "/try" ? "trysumora.com" : "acme.com"}" required aria-describedby="ask-say">`, "Find out")}
 ${o.to === "/v1" && html`<p class="fine" id="days-row" hidden><label for="days">How far to look back</label> <select id="days" name="days">${[1, 3, DAYS.usual, 14, DAYS.most].map((d) => html`<option value="${d}"${d === DAYS.usual && html` selected`}>${d === 1 ? "1 day" : `${d} days`}</option>`)}</select></p>`}
