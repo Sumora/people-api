@@ -309,6 +309,7 @@ def test_what_stands_there_is_believed():
         ({"what": "Acme opened a second plant in Leeds with 400 people."}, "the number 400"),
         ({"what": "Bolt opened a second plant in Leeds with 40 people.", "who": "Bolt"}, "somebody else"),
         ({"what": "Acme scheduled its results of the fourth quarter for January."}, "only says when"),
+        ({"what": "Acme announced it will release its Q3 revenue update on January 21."}, "only says when"),
         ({"what": "Acme schaart zich bij de beste bedrijven in het rapport."}, "not told in English"),
         ({"what": "アクメはリーズに40人の第2工場を開設しました"}, "not told in English"),
         ({"company": "another"}, "another company"),
@@ -854,6 +855,21 @@ def test_two_new_things_on_its_own_website_and_no_search_is_paid_for(pages, aske
     assert answer.signals and answer.searches == 0 and asked["words"] == []
     pages["https://acme.com/news"] = news(ago(3)).replace("</ul>", more.replace(said(ago(2)), said(ago(50))))
     assert finder().find("acme.com").searches == 1  # one alone is not enough, and old ones do not count
+
+
+def test_when_its_own_news_is_only_advice_the_spared_search_is_made_after_all(pages, asked):
+    by_a_paper(pages, asked)
+    more = f'<li><h3><a href="/news/{{}}">{{}}</a></h3><p>{said(ago(2))}</p><p>A guide for you.</p></li>'
+    tips = "".join(more.format(at, f"Seven ways to paint a shed, part {at}") for at in range(3))
+    pages["https://acme.com/news"] = f"<title>News</title><h1>News</h1><ul>{tips}</ul>"
+    seen = []
+
+    def says(passages):
+        seen.append(passages)
+        return {"events": []} if len(seen) == 1 else {"events": [event(passages=[1])]}
+
+    answer = finder(says).find("acme.com")
+    assert len(seen) == 2 and answer.searches == 1 and answer.signals
 
 
 def test_a_list_of_fairs_or_of_small_changes_does_not_spare_the_search():

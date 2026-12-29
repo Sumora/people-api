@@ -45,7 +45,7 @@ _OFFER = re.compile(
 #: Of alphabets that no English sentence is written in.
 _OTHER_LETTERS = re.compile(r"[\u0370-\u1cff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 _COMING_RESULTS = re.compile(
-    r"\b(?:schedul\w+|sets? (?:the )?dates?|will (?:announce|report|release|publish|host|hold)|to (?:announce|report|release|publish|host))\b.*\b(?:results|earnings)\b",
+    r"\b(?:schedul\w+|sets? (?:the )?dates?|will (?:announce|report|release|publish|host|hold)|to (?:announce|report|release|publish|host))\b.*\b(?:results|earnings|(?:revenue|trading|quarterly) (?:update|report|figures))\b",
     re.I,
 )
 _ENGLISH = re.compile(r"\b(?:the|of|to|with|from|for|by|and|its|an|at)\b")

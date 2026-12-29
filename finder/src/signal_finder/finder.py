@@ -9,7 +9,7 @@ The way:
 
     1  beside each other: its own website (news pages, feeds, and the site map where there are neither); its open jobs, on the board that its own website
        links; Hacker News; GDELT when it has breath; and one web search for these days and some time before them. It is
-       left out where its own website has told enough
+       left out where its own website has told enough, and made up for when that turns out to be no news
     2  one question to the model over the numbered, dated passages, those of the search in the words that the search shows, and the checks of question.py
     3  meanwhile the pages behind the search are opened. What an older page tells as well is no news: one of its own, or one that the search has shown. What
        only others tell, and whatever is in doubt, gets a second look with the page itself: is it this very company, did it happen, was it known before? One
@@ -221,6 +221,9 @@ class _Run:
         theirs = [one for some in others for one in self._until(some, self.ends, [])]
         try:
             events = self._events(self._chosen(mine, theirs))
+            if not events and self.search and not self.search.count and not self.model.trouble and self.its.page.text:
+                # what looked like news on its own website was none, advice for its customers mostly: now the search that was spared is worth its money
+                events = self._events(self._chosen([], self._search_for_news()))
         except KeyRefused:
             raise
         except Exception as error:  # an answer in a shape nobody expects: the open jobs are still told
@@ -649,6 +652,10 @@ class _Run:
                     return []
         elif self._wait(self.enough, NEWS_SECONDS, False):
             return []
+        return self._search_for_news()
+
+    def _search_for_news(self) -> list[Passage]:
+        assert self.search
         name = self.known.full or self.known.name
         said = self.its.about[:350] if self.its.page.text else self.known.trade
         about = (
