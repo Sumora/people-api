@@ -1,7 +1,7 @@
 import { DAY, MINUTE, RULES, secret, usd, whole, type Ctx, type Env } from "./env";
 import { randomCode, randomText, salted, sameHash, sha256 } from "./crypto";
 import { addressOf, isThrowaway, ownDomain, sendMail } from "./email";
-import { ApiError, bad, closed, fromOurPage, slowDown } from "./http";
+import { ApiError, bad, closed, cookieOf, fromOurPage, slowDown } from "./http";
 import { KINDS } from "./kinds";
 import { countOf, giveBack, networkBucket, networkWants, take, takeAll, type Taken } from "./limits";
 
@@ -66,7 +66,7 @@ export async function signup(c: Ctx, input: Record<string, unknown>): Promise<st
       sendMail(env, {
         to,
         subject: `${code} is your code for Sumora Free API`,
-        text: `Your code for Sumora Free API is ${code}\n\nIt works for ${RULES.codeMinutes} minutes, at ${c.url.origin}/start\n\nYou did not ask for it? Then do nothing, and nothing happens.\n`,
+        text: `Your code for Sumora Free API is ${code}\n\nIt works for ${RULES.codeMinutes} minutes. Type it only at ${c.url.origin}\n\nYou did not ask for it? Then do nothing, and nothing happens.\n`,
       }),
     );
   }
@@ -82,7 +82,8 @@ export interface Verified {
 
 /**
  * Checks the code and hands out a new key. On our own page somebody who already has a key is only
- * signed in, so that signing in does not leave a trail of forgotten keys.
+ * signed in, so that signing in does not leave a trail of forgotten keys. Whoever connects an app
+ * there ("key": false) needs none at all.
  */
 export async function verify(c: Ctx, input: Record<string, unknown>): Promise<Verified> {
   const { env } = c;
@@ -112,6 +113,7 @@ export async function verify(c: Ctx, input: Record<string, unknown>): Promise<Ve
   if (account.email !== row.sent_to) throw wrong;
 
   let apiKey: string | null = null;
+  if (input.key === false && fromOurPage(c)) return { accountId: account.id, apiKey, creditMicro: account.balance_micro, isNew };
   if (!isNew && fromOurPage(c)) {
     const some = await env.DB.prepare("SELECT 1 FROM api_keys WHERE account_id = ?1 LIMIT 1").bind(account.id).first();
     if (!some) apiKey = (await makeKey(env, account.id, "First key")).api_key;
@@ -124,6 +126,24 @@ export async function verify(c: Ctx, input: Record<string, unknown>): Promise<Ve
 interface CodeRow {
   hash: string;
   sent_to: string;
+}
+
+/**
+ * The account of an address that somebody else has proved for us (Google), a new one if there is none.
+ * Null when it was made with another spelling of the address: a+x@company.com can be another person.
+ */
+export async function accountOf(c: Ctx, email: unknown): Promise<{ id: string; isNew: boolean } | null> {
+  const a = addressOf(email);
+  if (isThrowaway(a.norm)) throw bad("Throw-away mail addresses do not work here. Please use a real one.");
+  let account = await findAccount(c.env, a.norm);
+  const isNew = !account;
+  if (!account) {
+    if (c.env.API_ON === "off") throw closed();
+    await placesForNew(c, a.norm);
+    account = await createAccount(c.env, a.norm, a.mail);
+  }
+  // At Gmail all spellings are one mailbox.
+  return account.email === a.mail || a.norm.endsWith("@gmail.com") ? { id: account.id, isNew } : null;
 }
 
 /**
@@ -248,11 +268,8 @@ export async function callerByKey(c: Ctx): Promise<Caller | null> {
 const COOKIE = "__Host-s";
 
 function sessionToken(req: Request): string | null {
-  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
-    const [name, value] = part.trim().split("=");
-    if (name === COOKIE && value && /^[A-Za-z0-9]{43}$/.test(value)) return value;
-  }
-  return null;
+  const value = cookieOf(req, COOKIE);
+  return value && /^[A-Za-z0-9]{43}$/.test(value) ? value : null;
 }
 
 export async function callerBySession(c: Ctx): Promise<Caller | null> {
@@ -328,12 +345,13 @@ export async function lastQuestions(env: Env, accountId: string) {
   return results.map((q) => ({ asked_at: new Date(q.created_at).toISOString(), kind: q.kind, website: q.website, found: q.found === 1, charged_usd: usd(q.charge_micro) }));
 }
 
-/** Everything goes at once. What stays is one salted fingerprint, so that the free credit is given once. */
+/** Everything goes at once, and every app is out. What stays is one salted fingerprint, so that the free credit is given once. */
 export async function deleteAccount(c: Ctx, accountId: string): Promise<void> {
   const { DB } = c.env;
   await DB.batch([
     DB.prepare("DELETE FROM codes WHERE email_norm = (SELECT email_norm FROM accounts WHERE id = ?1)").bind(accountId),
-    ...["questions", "idempotency", "purchases", "ledger", "api_keys", "sessions"].map((t) => DB.prepare(`DELETE FROM ${t} WHERE account_id = ?1`).bind(accountId)),
+    DB.prepare("DELETE FROM app_tokens WHERE app_id IN (SELECT id FROM apps WHERE account_id = ?1)").bind(accountId),
+    ...["questions", "idempotency", "purchases", "ledger", "api_keys", "sessions", "apps", "app_codes"].map((t) => DB.prepare(`DELETE FROM ${t} WHERE account_id = ?1`).bind(accountId)),
     DB.prepare("DELETE FROM accounts WHERE id = ?1").bind(accountId),
   ]);
   dropCookie(c);

@@ -29,7 +29,7 @@ curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorizat
 }
 ```
 
-**For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. The MCP address is `https://freeapi.trysumora.com/mcp`.
+**For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)).
 
 **Run it yourself:** [`finder/`](finder) works alone on your computer, with your own keys. [`api/`](api) is the hosted service around it: accounts, credit, limits, MCP.
 

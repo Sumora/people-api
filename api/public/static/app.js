@@ -85,29 +85,39 @@ onSubmit($("make-key"), $("key-say"), $("key-name"), async () => {
 
 $("copy-key").addEventListener("click", (e) => copy(e.currentTarget, $("key").textContent));
 
-// The first click asks, the second one deletes.
-$("keys").addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-delete]");
-  if (!button) return;
-  if (!button.dataset.asked) {
-    button.dataset.asked = "yes";
-    button.textContent = "Really delete?";
-    setTimeout(() => {
-      delete button.dataset.asked;
-      button.textContent = "Delete";
-    }, 4000);
-    return;
-  }
-  const li = button.closest("li");
-  try {
-    await api("DELETE", `/v1/keys/${encodeURIComponent(li.dataset.id)}`);
-    if (li.querySelector("code").textContent.slice(-4) === $("key").textContent.slice(-4)) $("new-key").hidden = true;
-    li.remove();
-    countKeys();
-    $("key-name").focus();
-  } catch (e) {
-    $("key-say").textContent = e.message;
-  }
+/** A list whose lines can be deleted. The first click asks, the second one deletes. */
+function deletable(list, path, say, gone) {
+  list.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-delete]");
+    if (!button) return;
+    const before = button.dataset.before ?? button.textContent;
+    if (!button.dataset.before) {
+      button.dataset.before = before;
+      button.textContent = `Really ${before.toLowerCase()}?`;
+      setTimeout(() => {
+        delete button.dataset.before;
+        button.textContent = before;
+      }, 4000);
+      return;
+    }
+    const li = button.closest("li");
+    try {
+      await api("DELETE", `${path}/${encodeURIComponent(li.dataset.id)}`);
+      li.remove();
+      gone(li);
+    } catch (e) {
+      say.textContent = e.message;
+    }
+  });
+}
+deletable($("keys"), "/v1/keys", $("key-say"), (li) => {
+  if (li.querySelector("code").textContent.slice(-4) === $("key").textContent.slice(-4)) $("new-key").hidden = true;
+  countKeys();
+  $("key-name").focus();
+});
+deletable($("apps"), "/v1/apps", $("app-say"), () => {
+  $("no-apps").hidden = $("apps").children.length > 0;
+  $("apps-title").focus();
 });
 
 // Leave

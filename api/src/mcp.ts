@@ -1,10 +1,11 @@
-import { callerByKey } from "./accounts";
+import { callerByKey, type Caller } from "./accounts";
 import { ask, questionOf } from "./ask";
 import type { Ctx, Env } from "./env";
 import { ApiError, closed, json, readText, refuseOtherSites } from "./http";
 import type { KindName } from "./kinds";
 import { DAYS } from "./kinds/signals";
 import { limitAsks } from "./limits";
+import { callerByToken, signInHeader } from "./oauth";
 import { NAMES, PRODUCT, WORDS, numbers } from "./words";
 
 /**
@@ -39,6 +40,23 @@ export function toolsOf(env: Env) {
 }
 
 type Id = string | number | null;
+/**
+ * What makes an app open the sign-in page is a 401, and it looks for that at its first word. So the greeting
+ * needs a key or a token, like a question. The list of tools may still be read without one. Whoever sends a dead
+ * key or token hears so every time.
+ */
+const NEEDS_SIGN_IN = ["initialize", "server/discover", "tools/call"];
+
+/** A token of an app that somebody signed in to, or a key. Null when nothing was sent; "dead" when it is no good. */
+async function callerOf(c: Ctx): Promise<Caller | "dead" | null> {
+  const token = c.req.headers.get("authorization")?.match(/^Bearer\s+(ppl_at_\S+)\s*$/i)?.[1];
+  if (token) return (await callerByToken(c, token)) ?? "dead";
+  return callerByKey(c).catch((e) => {
+    if (e instanceof ApiError && e.status === 401) return "dead";
+    throw e;
+  });
+}
+
 const fail = (status: number, id: Id, code: number, message: string, data?: unknown) =>
   json(status, { jsonrpc: "2.0", id, error: { code, message, ...(data !== undefined && { data }) } });
 
@@ -70,6 +88,12 @@ export async function mcp(c: Ctx): Promise<Response> {
       h("mcp-protocol-version") !== version ? "MCP-Protocol-Version" : h("mcp-method") !== method ? "Mcp-Method" : method === "tools/call" && h("mcp-name") !== params.name ? "Mcp-Name" : null;
     if (wrong) return fail(400, id, -32020, `The header ${wrong} is missing or does not match the body.`);
   }
+  const who = await callerOf(c);
+  if (who === "dead" || (!who && NEEDS_SIGN_IN.includes(method))) {
+    c.headers.set("www-authenticate", signInHeader(c, who === "dead"));
+    const what = who === "dead" ? "This key or sign-in does not work any more." : "Sign in first.";
+    return fail(401, id, -32001, `${what} Your app can open the sign-in page. Or get a free key at ${c.url.origin}/start and send the header "Authorization: Bearer ppl_live_...".`);
+  }
   const ok = (result: Record<string, unknown>) => json(200, { jsonrpc: "2.0", id, result: isNew ? { resultType: "complete", ...result } : result });
   const forAll = isNew ? { ttlMs: 3_600_000, cacheScope: "public" } : {};
 
@@ -87,7 +111,7 @@ export async function mcp(c: Ctx): Promise<Response> {
     case "tools/call": {
       const kind = NAMES.find((k) => WORDS[k].tool === params.name);
       if (!kind) return fail(isNew ? 400 : 200, id, -32602, `The tools here are: ${NAMES.map((k) => WORDS[k].tool).join(", ")}.`);
-      return ok(await call(c, kind, (params.arguments ?? {}) as Record<string, unknown>));
+      return ok(await call(c, who!, kind, (params.arguments ?? {}) as Record<string, unknown>));
     }
     default:
       return fail(isNew ? 404 : 200, id, -32601, "Method not found");
@@ -95,11 +119,9 @@ export async function mcp(c: Ctx): Promise<Response> {
 }
 
 /** Troubles come back as a tool result, so that the model can read them and tell its user. */
-async function call(c: Ctx, kind: KindName, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function call(c: Ctx, who: Caller, kind: KindName, input: Record<string, unknown>): Promise<Record<string, unknown>> {
   try {
     if (c.env.API_ON === "off") throw closed();
-    const who = await callerByKey(c);
-    if (!who) throw new ApiError(401, "no_key", `No key was sent. Get a free one at ${c.url.origin}/start and set the header "Authorization: Bearer ppl_live_...".`);
     await limitAsks(c, who.bucket);
     const answer = await ask(c, who.accountId, questionOf(c.env, kind, input, c.req.headers));
     return { content: [{ type: "text", text: JSON.stringify(answer, null, 2) }], structuredContent: answer };

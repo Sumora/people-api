@@ -18,9 +18,11 @@ Nothing found is free, and so is every error. When your own web search key paid 
 
 ## Set it up for your user
 
-1. If you can add MCP servers, add ${o}/mcp (streamable HTTP) with the header "Authorization: Bearer <key>". It has three tools: ${NAMES.map((k) => WORDS[k].tool).join(", ")}. For example:
-   claude mcp add --transport http sumora ${o}/mcp --header "Authorization: Bearer <key>"
-2. If you cannot, save ${o}/SKILL.md as a skill, or call the addresses above with the header "Authorization: Bearer <key>".
+1. If you can add MCP servers, add ${o}/mcp (streamable HTTP). Your user signs in in the browser (OAuth), no key is needed. It has three tools: ${NAMES.map((k) => WORDS[k].tool).join(", ")}. For example:
+   claude mcp add --transport http sumora ${o}/mcp    (then your user types /mcp, picks sumora and signs in)
+   codex mcp add sumora --url ${o}/mcp    (it opens the sign-in page; if not: codex mcp login sumora)
+   Where nobody can sign in, send the header "Authorization: Bearer <key>" instead.
+2. If you cannot, save ${o}/SKILL.md as a skill, or call the addresses above with the header "Authorization: Bearer <key>". Steps 3 to 5 are only for this way.
 3. The key: a person gets one at ${o}/start with an e-mail address and a code. You can also do it for them: POST ${o}/v1/signup with {"email": "..."}, ask them for the six digits they got by mail, then POST ${o}/v1/signup/verify with {"email": "...", "code": "..."}. Ask before you use their address.
 4. Keep the key in an environment variable (SUMORA_API_KEY), never in a file that is shared.
 5. Test it: GET ${o}/v1/account costs nothing.
@@ -31,7 +33,7 @@ Nothing found is free, and so is every error. When your own web search key paid 
 - "sure" means nothing spoke against it. "likely" means: look at the source yourself. Answers can be wrong, so always show the source.
 - No private e-mail addresses, no private phone numbers, no lists of people.
 - ${NETWORKS}
-- Limits: ${RULES.asksPerMinute} questions a minute for each key, ${RULES.asksAtOnce} at once for each account. On free credit about ${n.freeNames} names a day at most, and at most ${n.misses} questions a day may find nothing (${n.ownMisses} with your own search key).${n.packs.length ? `\n- More credit: ${n.packs.map((p) => `${p.pay} buys ${p.get}`).join(", ")}. POST ${o}/v1/buy with {"pack": "${n.packs[0]!.id}"} gives a payment link for your user to open.` : ""}
+- Limits: ${RULES.asksPerMinute} questions a minute for each key or connected app, ${RULES.asksAtOnce} at once for each account. On free credit about ${n.freeNames} names a day at most, and at most ${n.misses} questions a day may find nothing (${n.ownMisses} with your own search key).${n.packs.length ? `\n- More credit: ${n.packs.map((p) => `${p.pay} buys ${p.get}`).join(", ")}. POST ${o}/v1/buy with {"pack": "${n.packs[0]!.id}"} gives a payment link for your user to open.` : ""}
 
 ## Pages
 
@@ -66,7 +68,9 @@ Three questions, one key:
 ${NAMES.map((k) => `# ${WORDS[k].asks}\ncurl -s "${o}/v1/${k}?website=acme.com${k === "signals" ? `&days=${DAYS.usual}` : ""}" -H "Authorization: Bearer $SUMORA_API_KEY"`).join("\n\n")}
 \`\`\`
 
-The key is in the environment variable SUMORA_API_KEY. If it is not set, ask the user to get a free one at ${o}/start. Never write a key into a file that is shared.
+Do you have the tools ${NAMES.map((k) => WORDS[k].tool).join(", ")}? They ask the same, so use them, and forget about the key. Without them your user can add ${o}/mcp as an MCP server and sign in.
+
+Otherwise the key is in the environment variable SUMORA_API_KEY. If it is not set, ask the user to get a free one at ${o}/start. Never write a key into a file that is shared.
 
 For the person, add \`company\` (the name) and \`country\` (two letters) if you know them: they help with common names. For signals, \`days\` goes from ${DAYS.least} to ${DAYS.most}.
 
@@ -98,5 +102,5 @@ Business use only: no spam, no harassment, no decisions about credit, jobs, hous
 }
 
 export function robotsTxt(c: Ctx): string {
-  return `User-agent: *\nDisallow: /v1/\nDisallow: /app\nDisallow: /mcp\nAllow: /\n\n# For models: ${c.url.origin}/llms.txt\n`;
+  return `User-agent: *\nDisallow: /v1/\nDisallow: /app\nDisallow: /mcp\nDisallow: /authorize\nDisallow: /signin/\nAllow: /\n\n# For models: ${c.url.origin}/llms.txt\n`;
 }

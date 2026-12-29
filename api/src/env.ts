@@ -21,6 +21,9 @@ export interface Env {
   RESEND_API_KEY?: string;
   DODO_API_KEY?: string;
   DODO_WEBHOOK_KEY?: string;
+  /** Both together put "Continue with Google" beside the e-mail field. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   /** Vars */
   /** A list, or the same as JSON text (from .dev.vars). */
   PACKS: Pack[] | string;
@@ -101,6 +104,19 @@ export const RULES = {
   keepOpenCheckoutDays: 30,
   bodyBytes: 10_240,
   hookBytes: 262_144,
+  /** Apps that are signed in (OAuth). */
+  appCodeSeconds: 60,
+  appTokenSeconds: 3_600,
+  /** An app that did not ask for a new token for so long has to sign in again. */
+  appDays: 60,
+  appsPerAccount: 20,
+  allowsPerDay: 50,
+  allowMinutes: 10,
+  refreshesPerMinute: 10,
+  registrationsPerMinute: 20,
+  appLooksPerMinute: 30,
+  googlePerMinute: 20,
+  appFileBytes: 5_120,
 } as const;
 
 export const MINUTE = 60_000;

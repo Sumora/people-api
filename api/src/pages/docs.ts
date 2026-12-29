@@ -4,7 +4,7 @@ import type { KindName } from "../kinds";
 import { SIZES, type FactName } from "../kinds/company";
 import { DAYS, MOST_SIGNALS, SIGNAL_KINDS } from "../kinds/signals";
 import { NAMES, NETWORKS, PRODUCT, WORDS, numbers, readable } from "../words";
-import { forAgent, ownSearch, page, terminal, ways } from "./layout";
+import { forAgent, ownSearch, page, terminal, ways, withKey } from "./layout";
 import { real } from "./real";
 
 type Row = [string, string];
@@ -124,7 +124,7 @@ export function docs(c: Ctx): Response {
 </ul></nav>
 <article class="prose">
 <h2 id="ask">Ask</h2>
-<p>Pick a question, then a language or an agent. Put your key in the place of YOUR_KEY.</p>
+<p>Pick a question, then a language or an agent. Put your key in the place of YOUR_KEY. Agents need none: there you sign in.</p>
 ${ways(o)}
 <p>Or send JSON with a POST to the same address:</p>
 ${terminal("Ask with a JSON body", html`curl "${o}/v1/who" \\
@@ -154,10 +154,24 @@ curl ${o}/v1/signup/verify -d '{"email": "you@example.com", "code": "123456"}'`)
 <p>The code works for ${RULES.codeMinutes} minutes. The key is shown once, because we keep only a scrambled copy. Lost it? Do the same again and you get a new one. The old one keeps working until you delete it.</p>
 
 <h2 id="agents">Agents and MCP</h2>
-<p>Paste this into Claude Code, Codex, Cursor or any other agent:</p>
-${forAgent(o)}
-<p>Or add the MCP server yourself. It stands at <code>${o}/mcp</code>, takes the same key and costs the same. The lines for Claude Code, Codex and Cursor are <a href="#ask">further up</a>. It has three tools:</p>
+<p>Add this address in your app and sign in there. You need no key.</p>
+${terminal("The address of the MCP server", `${o}/mcp`)}
+<dl class="fields">
+<div><dt>Claude, on the web and as an app</dt><dd><a href="https://claude.ai/customize/connectors">Connectors</a>, then “Add” and “Add custom connector”. Paste the address, press “Continue”, leave “OAuth” as it is and press “Add”.</dd></div>
+<div><dt>Claude Code</dt><dd><code>claude mcp add --transport http sumora ${o}/mcp</code><br>Then type <code>/mcp</code>, pick sumora and sign in.</dd></div>
+<div><dt>ChatGPT, on the web</dt><dd><a href="https://chatgpt.com/plugins">Plugins</a>, then the plus and “Add custom MCP server”. Give it a name, paste the address, take OAuth, accept the warning and press “Create as a plugin”. Your workspace has to allow such servers.</dd></div>
+<div><dt>Codex</dt><dd><code>codex mcp add sumora --url ${o}/mcp</code><br>It opens the sign-in page. If not, run <code>codex mcp login sumora</code>.</dd></div>
+<div><dt>Cursor</dt><dd>Put <code>{"mcpServers": {"sumora": {"url": "${o}/mcp"}}}</code> into <code>~/.cursor/mcp.json</code> and sign in when Cursor asks for it.</dd></div>
+<div><dt>VS Code</dt><dd>Run “MCP: Add Server” from the command palette, pick HTTP and paste the address. It asks you to sign in.</dd></div>
+</dl>
+<p>A connected app costs the same as a key and has the same limits. It can only ask questions: it cannot make keys, buy credit or change your account. You see all of them <a href="/app#apps-title">on your account page</a> and can disconnect each one there.</p>
+<p>The server has three tools:</p>
 ${rows(NAMES.map((k) => [WORDS[k].tool, WORDS[k].asks]))}
+<p>Or let your agent do it. Paste this:</p>
+${forAgent(o)}
+<h3 id="with-key">With a key</h3>
+<p>For a server or a script, where nobody can sign in, send your key instead.</p>
+${withKey(o)}
 
 <h2 id="price">Price</h2>
 <dl class="fields">${NAMES.map((k) => html`<div><dt>${n.price[k]}</dt><dd>${WORDS[k].api}, when ${WORDS[k].paidWhen}.</dd></div>`)}<div><dt>Nothing</dt><dd>When nothing was found, and for errors.</dd></div></dl>

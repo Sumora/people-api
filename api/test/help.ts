@@ -27,6 +27,8 @@ export const fakes = {
   secrets: [] as (string | null)[],
   other: [] as string[],
   checkouts: [] as { product_cart: { product_id: string; quantity: number }[]; metadata: { purchase_id: string }; customer?: { email: string }; return_url: string; feature_flags: object }[],
+  /** Files and answers of other websites, for signing in: the address and what it says. */
+  outside: new Map<string, (init?: RequestInit) => Response>(),
   finder: usual as (ask: FinderCall, path: Path) => Promise<unknown> | unknown,
   reset() {
     this.mails = [];
@@ -35,6 +37,7 @@ export const fakes = {
     this.secrets = [];
     this.other = [];
     this.checkouts = [];
+    this.outside.clear();
     this.finder = usual;
   },
   fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -57,6 +60,7 @@ export const fakes = {
       const id = `cks_${fakes.checkouts.length}`;
       return Response.json({ session_id: id, checkout_url: `https://checkout.dodopayments.com/session/${id}` });
     }
+    if (fakes.outside.has(url)) return fakes.outside.get(url)!(init);
     fakes.other.push(url);
     throw new Error("nobody else should be asked");
   },
@@ -104,7 +108,7 @@ export interface Said {
 
 export async function call(method: string, path: string, o: { body?: unknown; headers?: Record<string, string>; env?: Partial<Env>; wait?: boolean } = {}): Promise<Said> {
   const ctx = createExecutionContext();
-  const body = o.body === undefined ? undefined : typeof o.body === "string" ? o.body : JSON.stringify(o.body);
+  const body = o.body === undefined ? undefined : typeof o.body === "string" || o.body instanceof URLSearchParams ? o.body : JSON.stringify(o.body);
   const res = await worker.fetch(new Request(HOME + path, { method, headers: { "cf-connecting-ip": "203.0.113.7", ...o.headers }, body, redirect: "manual" }), { ...env, ...o.env }, ctx);
   const text = await res.text();
   if (o.wait !== false) await waitOnExecutionContext(ctx);

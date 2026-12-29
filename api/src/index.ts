@@ -1,14 +1,17 @@
 import * as accounts from "./accounts";
 import { ask, questionOf } from "./ask";
+import { register } from "./clients";
 import { runCron } from "./cron";
 import { usd, type Ctx, type Env } from "./env";
 import { randomText } from "./crypto";
 import { ApiError, closed, errorBody, json, line, readObject, refuseOtherSites } from "./http";
+import { googleBack, toGoogle } from "./google";
 import type { KindName } from "./kinds";
 import { leaveOut } from "./leftout";
 import { limitAsks } from "./limits";
 import { llmsTxt, robotsTxt, skillMd } from "./machine";
 import { mcp } from "./mcp";
+import * as oauth from "./oauth";
 import { openapi } from "./openapi";
 import * as pages from "./pages";
 import { mayTry, tryOut } from "./try";
@@ -101,6 +104,16 @@ export const ROUTES: Record<string, Route> = {
     },
   },
 
+  // Apps that somebody signed in to. They can only ask, at /mcp, so taking them away needs our own page.
+  "DELETE /v1/apps/:id": {
+    api: true,
+    always: true,
+    run: async (c, id) => {
+      await oauth.endApp(c.env, (await accounts.caller(c, { sessionOnly: true })).accountId, id);
+      return json(200, { deleted: true });
+    },
+  },
+
   "POST /v1/buy": {
     api: true,
     run: async (c) => {
@@ -123,6 +136,18 @@ export const ROUTES: Record<string, Route> = {
   },
 
   "POST /mcp": { api: true, always: true, run: mcp },
+
+  // Signing in to /mcp without a key (OAuth). Some apps ask for the first file with the path, some without.
+  "GET /.well-known/oauth-protected-resource/mcp": { api: true, always: true, run: (c) => json(200, oauth.resourceMetadata(c)) },
+  "GET /.well-known/oauth-protected-resource": { api: true, always: true, run: (c) => json(200, oauth.resourceMetadata(c)) },
+  "GET /.well-known/oauth-authorization-server": { api: true, always: true, run: (c) => json(200, oauth.serverMetadata(c)) },
+  "POST /register": { api: true, always: true, run: async (c) => json(201, await register(c)) },
+  "GET /authorize": { api: false, always: true, run: oauth.authorize },
+  "POST /authorize": { api: true, always: true, run: async (c) => json(200, await oauth.decide(c)) },
+  "POST /token": { api: true, always: true, run: async (c) => json(200, await oauth.token(c)) },
+  "POST /revoke": { api: true, always: true, run: oauth.revoke },
+  "POST /signin/google": { api: true, always: true, run: async (c) => json(200, await toGoogle(c)) },
+  "GET /signin/google/callback": { api: false, always: true, run: googleBack },
 
   // The box on the page: one question without a key.
   "POST /try": { api: true, run: tryOut },
@@ -161,12 +186,13 @@ const PAGE_POLICY =
 function finish(c: Ctx, res: Response): Response {
   const out = new Response(c.req.method === "HEAD" ? null : res.body, res);
   for (const [name, value] of c.headers) if (name === "set-cookie") out.headers.append(name, value); else out.headers.set(name, value);
+  // /authorize says something else, for apps that open it in a small window.
+  if (!c.headers.has("cross-origin-opener-policy")) out.headers.set("cross-origin-opener-policy", "same-origin");
   const html = out.headers.get("content-type")?.startsWith("text/html");
   out.headers.set("content-security-policy", html ? PAGE_POLICY : "default-src 'none'; frame-ancestors 'none'");
   out.headers.set("x-content-type-options", "nosniff");
   out.headers.set("referrer-policy", "same-origin");
   out.headers.set("strict-transport-security", "max-age=31536000");
-  out.headers.set("cross-origin-opener-policy", "same-origin");
   out.headers.set("x-request-id", c.id);
   return out;
 }
