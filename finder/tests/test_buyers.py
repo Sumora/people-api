@@ -242,6 +242,8 @@ def test_country_trade_size_and_day():
     # Whoever has to come by works where it has people, also when its website speaks of the whole world.
     away = {"land": "NL", "where": "NL"}
     assert not fits(event(**away), reach="world") and fits(event(**away), reach="world", homes=["UK", "NL"])
+    union = {"lands": ["EU"], "homes": ["UK"]}
+    assert not fits(event(**away), **union) and fits(event(**away), **{**union, "lands": ["UK", "NL"]})
     law = {"reach": "world", "needs": ["law"]}
     assert fits(event(**away), **law)
     order = [event(**away), event("Nut Works")]

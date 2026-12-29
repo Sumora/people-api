@@ -2,7 +2,7 @@
 
     medicines    new medicines that the FDA has approved (openFDA, Drugs@FDA)
     devices      medical devices that it has cleared or approved (openFDA, 510(k) and PMA)
-    trials       trials of companies that were entered in these days, phase 1 to 3 (ClinicalTrials.gov)
+    trials       trials of companies that were entered in these days and have no patients yet, phase 1 to 3 (ClinicalTrials.gov)
     grants       research grants to small companies (NIH RePORTER)
     us           contracts of the government of the United States to small businesses (USAspending.gov)
     eu           public contracts in Europe to companies that are not large (TED, Tenders Electronic Daily)
@@ -198,10 +198,10 @@ def _devices(
 
 
 def trials(since: date, until: date) -> list[Story]:
-    """https://clinicaltrials.gov/data-api/api ; what companies have entered, not universities."""
+    """https://clinicaltrials.gov/data-api/api ; what companies have entered, not universities. One that has patients already has its clinics and its helpers too."""
     asked = (
         f"AREA[StudyFirstPostDate]RANGE[{since},{until - timedelta(days=1)}] AND AREA[LeadSponsorClass]INDUSTRY AND "
-        "(AREA[Phase]PHASE1 OR AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) AND AREA[StudyType]INTERVENTIONAL"
+        "AREA[OverallStatus]NOT_YET_RECRUITING AND (AREA[Phase]PHASE1 OR AREA[Phase]PHASE2 OR AREA[Phase]PHASE3) AND AREA[StudyType]INTERVENTIONAL"
     )
     fields = "NCTId,BriefTitle,LeadSponsorName,StudyFirstPostDate,Phase,Condition,LocationCountry,EnrollmentCount,InterventionName"
     url = f"https://clinicaltrials.gov/api/v2/studies?format=json&pageSize=200&filter.advanced={quote(asked)}&fields={fields}"

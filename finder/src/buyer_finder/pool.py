@@ -41,8 +41,9 @@ def fitting(selling: Selling, events: Iterable[Event], since: date, most: int = 
 def _points(selling: Selling, one: Event, since: date, moved: bool = False) -> float:
     """Zero for whoever cannot be a customer now."""
     lands = selling.lands
-    if not lands and selling.needs and selling.needs[0] in trades.ON_THE_SPOT:
-        lands = selling.homes  # movers and cleaners with branches in many countries work in these
+    comes_by = bool(selling.homes and selling.needs and selling.needs[0] in trades.ON_THE_SPOT)
+    if comes_by and not 0 < len(lands) <= 5:
+        lands = selling.homes  # "all of Europe" or "worldwide", says a builder: it is where it has people
     # A new plant abroad needs its people and builders there.
     here = {one.where or one.land} if one.kind == "expansion" else {one.land, one.where}
     if one.date < since or (lands and not here & set(lands)):
@@ -76,6 +77,8 @@ def _points(selling: Selling, one: Event, since: date, moved: bool = False) -> f
     if one.kind in selling.kinds:
         points += 2 - 0.3 * selling.kinds.index(one.kind)
     points += 1 if one.size in selling.sizes else -2
+    if comes_by and selling.homes[0] in here:
+        points += 2
     if not lands and selling.homes:
         points += 1 if here & set(selling.homes) else -1.5
     if selling.place:
