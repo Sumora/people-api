@@ -46,6 +46,7 @@ def seller(**other) -> dict:
         "never": "Other cleaners.",
         "reach": "countries",
         "lands": ["UK"],
+        "homes": ["UK"],
         "place": "",
         "least": "a company of ten people",
         "sizes": ["small", "middle"],
@@ -208,7 +209,7 @@ def test_what_is_understood_of_a_seller():
     its = of(reach="countries", lands=["EU", "UK", "x"], needs=["press", "gold"], industries=["ai", "gold"])
     assert "DE" in its.lands and "GB" in its.lands and "EU" not in its.lands
     assert its.needs == ("press",) and its.industries == ("ai",)
-    assert of(reach="world").lands == ()
+    assert of(reach="world").lands == () and of(reach="world", homes=["US", "uk", "?"]).homes == ("US", "GB")
     assert of(place="Leeds").place == "" and of(reach="town", place="Leeds").place == "Leeds"
     # Without a post a new boss is no reason.
     assert of(kinds=["leadership", "funding"]).kinds == ("funding",)
@@ -224,15 +225,27 @@ def test_the_first_step_alone(web):  # noqa: F811
 # Which events could fit, by code alone.
 
 
-def fits(one: Event, **other) -> bool:
+def sells(**other) -> question.Selling:
     selling = question.understand(finder(seller(**other)).model, "shine.com", "")
     assert selling
-    return bool(pool.fitting(selling, [one], ago(14)))
+    return selling
+
+
+def fits(one: Event, **other) -> bool:
+    return bool(pool.fitting(sells(**other), [one], ago(14)))
 
 
 def test_country_trade_size_and_day():
     assert fits(event()) and not fits(event(day=ago(20).isoformat()))
     assert not fits(event(land="US", where="US")) and fits(event(land="US"))  # it happens where the seller works
+    assert not fits(event(where="US")) and fits(event(where="US", kind="funding"))  # a plant abroad is cleaned there
+    # Whoever has to come by works where it has people, also when its website speaks of the whole world.
+    away = {"land": "NL", "where": "NL"}
+    assert not fits(event(**away), reach="world") and fits(event(**away), reach="world", homes=["UK", "NL"])
+    law = {"reach": "world", "needs": ["law"]}
+    assert fits(event(**away), **law)
+    order = [event(**away), event("Nut Works")]
+    assert [one.company for one in pool.fitting(sells(**law), order, ago(14))] == ["Nut Works", "Bolt Works"]
     assert not fits(event(size="giant")) and fits(event(size="giant"), sizes=["giant"])
     assert not fits(event(), needs=["patents"])
     # Whoever works for one trade alone is not helped with another; beside it is near enough.
@@ -244,18 +257,30 @@ def test_a_launch_and_a_new_boss_are_no_filler():
     launch = event(kind="launch", needs=["cleaning and upkeep"])
     assert not fits(launch) and fits(launch, kinds=["launch"])
     boss = event(kind="leadership", post="chief marketing officer", needs=["marketing"])
-    sells = {"needs": ["marketing"], "kinds": ["leadership"]}
-    assert fits(boss, posts=["head of marketing"], **sells) and not fits(boss, posts=["chief financial officer"], **sells)  # fmt: skip
+    its = {"needs": ["marketing"], "kinds": ["leadership"]}
+    assert fits(boss, posts=["head of marketing"], **its) and not fits(boss, posts=["chief financial officer"], **its)  # fmt: skip
 
 
 def test_what_is_open_already_needs_no_builder():
     stands = event(what="Bolt Works opened a new office in Leeds.", needs=["office fit-out", "cleaning and upkeep"])
     assert not fits(stands, needs=["office fit-out"]) and fits(stands)
     assert fits(event(), needs=["office fit-out"])
+    # The headquarters that it has bought is the one into which it has moved.
+    bought = event(kind="acquisition", what="Bolt Works bought Nut Works and new rooms in Leeds.")
+    assert fits(bought, needs=["office fit-out"])
+    builder = sells(needs=["office fit-out"])
+    assert not pool.fitting(builder, [bought, stands], ago(14))
     shown = event(
         kind="rebrand", what="Bolt Works has a new name and look.", needs=["brand and website", "signs and stands"]
     )
     assert not fits(shown, needs=["brand and website"]) and fits(shown, needs=["signs and stands"])
+
+
+def test_an_approval_that_is_there_needs_no_adviser():
+    its = {"kind": "approval", "needs": ["drug approval", "medical launch"]}
+    cleared = event(what="Bolt Works received FDA clearance for its pump.", **its)
+    assert not fits(cleared, needs=["drug approval"]) and fits(cleared, needs=["medical launch"])
+    assert fits(event(what="Bolt Works registered a new Phase 2 trial.", **its), needs=["drug approval"])
 
 
 def test_each_company_once_and_never_the_seller():

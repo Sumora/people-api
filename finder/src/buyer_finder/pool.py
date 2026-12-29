@@ -28,17 +28,24 @@ _DAY = 86_400
 def fitting(selling: Selling, events: Iterable[Event], since: date, most: int = MOST_SHOWN) -> list[Event]:
     """The best of the pool for this seller, each company once. The same events and the same seller give the same list."""
     best: dict[str, tuple[float, Event]] = {}
+    events = list(events)
+    moved = {one.website for one in events if one.kind == "expansion" and _is_open(one)}
     for one in events:
-        points = _points(selling, one, since)
+        points = _points(selling, one, since, one.website in moved)
         if points > 0 and points > best.get(one.website, (0.0, one))[0]:
             best[one.website] = (points, one)
     ranked = sorted(best.values(), key=lambda it: (-it[0], it[1].day, it[1].id))
     return [one for _, one in ranked[:most]]
 
 
-def _points(selling: Selling, one: Event, since: date) -> float:
+def _points(selling: Selling, one: Event, since: date, moved: bool = False) -> float:
     """Zero for whoever cannot be a customer now."""
-    if one.date < since or (selling.lands and not {one.land, one.where} & set(selling.lands)):
+    lands = selling.lands
+    if not lands and selling.needs and selling.needs[0] in trades.ON_THE_SPOT:
+        lands = selling.homes  # movers and cleaners with branches in many countries work in these
+    # A new plant abroad needs its people and builders there.
+    here = {one.where or one.land} if one.kind == "expansion" else {one.land, one.where}
+    if one.date < since or (lands and not here & set(lands)):
         return 0
     if one.size == "giant" and "giant" not in selling.sizes:
         return 0
@@ -51,8 +58,10 @@ def _points(selling: Selling, one: Event, since: date) -> float:
         main = at == 0
         if need == "brand and website" and one.kind == "rebrand":
             continue  # somebody has made the new look
-        if need in _BEFORE and _STANDS.search(one.what) and not _TO_COME.search(f"{one.what} {one.plans}"):
+        if need in _BEFORE and (moved or _is_open(one)):
             continue
+        if need in _ADVICE and one.kind == "approval" and _ASKED.search(one.what):
+            continue  # the papers are written
         if need in one.needs:
             points = max(points, (7.0 if main else 4.0) - 0.4 * one.needs.index(need))
         elif need in usual and one.kind in selling.kinds:
@@ -67,6 +76,8 @@ def _points(selling: Selling, one: Event, since: date) -> float:
     if one.kind in selling.kinds:
         points += 2 - 0.3 * selling.kinds.index(one.kind)
     points += 1 if one.size in selling.sizes else -2
+    if not lands and selling.homes:
+        points += 1 if here & set(selling.homes) else -1.5
     if selling.place:
         points += 4 if one.town and one.town.lower() in selling.place.lower() else -2
     return points + (0.5 if one.sure == "sure" else 0) - 0.02 * (today() - one.date).days
@@ -78,6 +89,15 @@ _STANDS = re.compile(
     r"\b(?:opened|opens|inaugurat\w+|launched|unveiled|completed|moved|relocated|started operat\w+)\b", re.I
 )
 _TO_COME = re.compile(r"\b(?:will|to (?:open|build|move|equip|install)|plans?|leas\w+|signed|broke ground|under construction|next year|2027|second phase)\b", re.I)  # fmt: skip
+
+
+#: Whoever writes the papers for an approval comes before it is asked for.
+_ADVICE = ("drug approval", "tests and approvals", "compliance")
+_ASKED = re.compile(r"\b(?:approv\w+|clear(?:ed|ance)|grant\w*|obtain\w*|certifi\w+|licen[cs]\w+|submi\w+|filed|CE mark\w*)\b", re.I)  # fmt: skip
+
+
+def _is_open(one: Event) -> bool:
+    return bool(_STANDS.search(one.what)) and not _TO_COME.search(f"{one.what} {one.plans}")
 
 
 def _is_post(post: str, posts: Sequence[str]) -> bool:

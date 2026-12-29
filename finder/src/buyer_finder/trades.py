@@ -53,7 +53,8 @@ _FAMILIES = (
     {"finance", "insurance"},
     {"biotech and pharma", "medical devices"},
     {"hospitals and care", "health software"},
-    {"food and drink", "consumer goods", "fashion and beauty", "retail and online shops"},
+    {"food and drink", "consumer goods"},
+    {"consumer goods", "fashion and beauty", "retail and online shops"},
     {"manufacturing", "robotics and hardware", "electronics and chips", "cars and transport", "chemicals and materials", "space and defence"},
     {"restaurants and hotels", "travel and leisure"},
     {"law and consulting", "marketing and design", "staffing"},
@@ -121,6 +122,9 @@ NEEDS = {
     "consulting": "advice on strategy, purchases, joining two companies",
     "other": "none of these",
 }
+
+#: What people come by for: whoever sells it works where it has people.
+ON_THE_SPOT = ("workers", "office fit-out", "office move", "cleaning and upkeep", "guards and doors", "food for staff", "construction", "signs and stands")  # fmt: skip
 
 _MONEY = ("accounts", "insurance", "law", "press", "leaders", "brand and website", "banking")
 _SOFTWARE = ("compliance", "developer tools", "cyber security", "cloud and data", "tech staff", "sales software")

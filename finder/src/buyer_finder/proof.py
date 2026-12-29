@@ -273,14 +273,21 @@ class Desk:
         if story.firm:
             return ""
         event, names = self._event(story)
+        numbers = numbers_in(story.what)
         older = [
             one
             for one in around
-            if self._is_older(one) and names_company(one.title, story.company) and not _JOBS.search(one.url)
+            if self._is_older(one)
+            and not _JOBS.search(one.url)
+            # "72 flats in Silcherstrasse" names its builder further down.
+            and (
+                names_company(one.title, story.company)
+                or (numbers & numbers_in(one.title) and names_company(one.text, story.company))
+            )
         ][:8]
         if not older:
             return ""
-        numbers, post = numbers_in(story.what), trades.group(story.what) if story.kind == "leadership" else ""
+        post = trades.group(story.what) if story.kind == "leadership" else ""
         alike = (same(self.model, [event], older, names) or [[]])[0]
         for at, one in enumerate(older):
             text = f"{one.title} {one.text}"
@@ -469,7 +476,8 @@ _LISTS = re.compile(
 _JOBS = re.compile(r"/(?:jobs?|careers?|vacanc\w+|positions?)/|greenhouse|lever\.co|ashbyhq", re.I)
 #: So speak the websites of others about it.
 _NOT_ITS_OWN = re.compile(
-    r"\bunofficial\b|\bnot (?:affiliated|associated) with\b|\bdomain (?:is )?for sale\b|\bbuy this domain\b|\bnamebright\b|\bparked (?:free|domain)\b",
+    r"\bunofficial\b|\bnot (?:affiliated|associated) with\b|\bdomain (?:is )?for sale\b|\bbuy this domain\b|\bnamebright\b|\bparked (?:free|domain)\b"
+    r"|\b(?:web)?site (?:is )?(?:currently )?under construction\b|\bindex of /|\bwebsite (?:is )?coming soon\b",
     re.I,
 )
 

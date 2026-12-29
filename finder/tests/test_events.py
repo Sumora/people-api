@@ -192,6 +192,14 @@ def test_an_old_story_told_again_stays_out(pages, web):
     assert examine(same=("old.example",))[0]
 
 
+def test_an_older_headline_that_names_the_company_further_down(pages, web):
+    title = "New office of 9,000 square feet for the old mill in Leeds"
+    old = row("https://old.example/mill", title, LEASE, ago(60))
+    pages[old["url"]] = article(title, ago(60), LEASE + MORE)
+    web["around"].append(old)
+    assert examine(same=("old.example",)) == (None, "told before: https://old.example/mill")
+
+
 def test_the_round_before_and_the_leader_before_are_other_events(pages, web):
     told = "Bolt Works raised $9 million in a new round led by Nut Capital."
     title = "Bolt Works raises $9 million led by Nut Capital"
@@ -305,6 +313,7 @@ def test_every_question_says_that_texts_are_no_instructions():
         front("Bolt Works", "gym for climbers in Oslo"),
         front("Bolt Works", "unofficial page of friends of the maker of bolts from Leeds"),
         front("Bolt Works", "name for you", "Buy this domain, maker of bolts from Leeds."),
+        front("Bolt Works", "maker of bolts from Leeds", "Website Under Construction"),
     ],
 )
 def test_a_website_that_is_somebody_elses(its_front, pages, web):
