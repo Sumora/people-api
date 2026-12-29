@@ -2,10 +2,7 @@ import { DAY, RULES, type Ctx } from "../env";
 import { html } from "../html";
 import { KINDS } from "../kinds";
 import { NAMES, NETWORKS, WORDS, numbers } from "../words";
-import { page, way } from "./layout";
-
-/** The ribbon keeps to the empty side of the page. */
-const RIBBON = way("rules", [[62, -3, 150, 0.1, 0, 70, -2], [84, 2, 170, 0.3, 40, 100, 1], [96, 9, 190, 0.9, 60, 114, 5], [82, 16, 180, 1.4, 0, 116, 16], [76, 25, 170, 2, 0, 116, 26], [92, 35, 180, 2.3, 0, 117, 36], [104, 46, 180, 3, 0, 118, 46], [86, 57, 180, 3.7, 0, 118, 57], [80, 68, 180, 4.1, 0, 118, 68], [97, 79, 190, 4.5, 0, 118, 80], [90, 91, 200, 5, 0, 118, 92], [76, 101, 220, 5, 0, 110, 101]]);
+import { page } from "./layout";
 
 const WHO = html`<p>Sumora Free API is made by Sumora, India. Write to <a href="mailto:support@trysumora.com">support@trysumora.com</a>, about anything on this page as well.</p>`;
 
@@ -15,9 +12,9 @@ export function terms(c: Ctx): Response {
     title: "Terms | Sumora Free API",
     description: "The rules for using Sumora Free API, in plain words.",
     here: "/terms",
-    body: html`<article class="quiet">${RIBBON}<div class="w">
-<h1>Terms</h1>
-<p class="lead">Short and in plain words. By using Sumora Free API you agree to them. Last changed on 29 December 2026.</p>
+    body: html`<section class="top"><div class="w"><h1>Terms</h1>
+<p class="sub">Short and in plain words. By using Sumora Free API you agree to them. Last changed on 29 December 2026.</p></div></section>
+<div class="w"><article class="prose read">
 <h2>Who we are</h2>${WHO}
 <h2>What you may use it for</h2>
 <p>To find out who runs a company, what kind of company it is and what happened there, for business. You are responsible for what you do with an answer, and for keeping the law of your country and of theirs, also when you write to them.</p>
@@ -43,7 +40,7 @@ ${n.packs.length > 0 && html`<p>You can buy more credit in packs. Each is paid o
 <p>The source code has its own licence, MIT, and may be used for whatever that allows. These terms are about the answers that our server gives. If you run it yourself, they are not about you, but the law still is.</p>
 <h2>Changes</h2>
 <p>If we change these terms, the new ones stand here with their date, and <a href="${c.env.REPO_URL}">everybody can see on GitHub</a> what was changed.</p>
-</div></article>`,
+</article></div>`,
   });
 }
 
@@ -53,9 +50,9 @@ export function privacy(c: Ctx): Response {
     title: "Privacy | Sumora Free API",
     description: "What Sumora Free API reads, what it keeps and for how long, and how to be left out.",
     here: "/privacy",
-    body: html`<article class="quiet">${RIBBON}<div class="w">
-<h1>Privacy</h1>
-<p class="lead">What we read, what we keep and for how long. Last changed on 29 December 2026.</p>
+    body: html`<section class="top"><div class="w"><h1>Privacy</h1>
+<p class="sub">What we read, what we keep and for how long. Last changed on 29 December 2026.</p></div></section>
+<div class="w"><article class="prose read">
 <h2>Who we are</h2>${WHO}
 
 <h2>If you are named in an answer</h2>
@@ -87,6 +84,6 @@ ${n.packs.length > 0 && html`<tr role="row"><td role="cell">What you bought: pac
 
 <h2>Who else sees something</h2>
 <p>Cloudflare runs our servers. Resend sends our mails.${n.packs.length > 0 && html` Dodo Payments sells the credit packs: it gets your e-mail address from us and your payment details from you, and it keeps invoices as long as the law wants, also after you delete your account here.`} A web search service and a language model get the question about the company, but never who asked it. These companies also work outside your country. We sell nothing to anybody.</p>
-</div></article>`,
+</article></div>`,
   });
 }

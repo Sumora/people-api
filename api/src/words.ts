@@ -9,11 +9,15 @@ export interface Words {
   api: string;
   /** For a button. */
   short: string;
+  /** On the choice above the box. */
+  tab: string;
   tool: string;
   asks: string;
   /** The same as a sentence that a website ends. */
   sentence: string;
   gives: string;
+  /** The same in a few words. */
+  brief: string;
   /** You pay when ... */
   paidWhen: string;
   /** "2 cents for ..." */
@@ -25,10 +29,12 @@ export const WORDS: Record<KindName, Words> = {
   who: {
     api: "People API",
     short: "People",
+    tab: "Who runs it",
     tool: "find_person",
     asks: "Who runs this company?",
     sentence: "Who runs",
     gives: "The name of the person in charge and their job.",
+    brief: "The name, the job and the page that proves it.",
     paidWhen: "somebody is named",
     unit: "a name",
     units: "names",
@@ -36,10 +42,12 @@ export const WORDS: Record<KindName, Words> = {
   company: {
     api: "Company API",
     short: "Company",
+    tab: "What it does",
     tool: "find_company",
     asks: "What kind of company is this?",
     sentence: "What is",
     gives: "What it does, whom it sells to, where it is, its size, its founding year, and its general e-mail address and phone number.",
+    brief: "What it does, whom it sells to, where it is and how big.",
     paidWhen: "at least one fact is proved, beside the name and the links",
     unit: "the facts about a company",
     units: "companies",
@@ -47,10 +55,12 @@ export const WORDS: Record<KindName, Words> = {
   signals: {
     api: "Signals API",
     short: "Signals",
+    tab: "What’s new",
     tool: "find_signals",
     asks: "What happened there lately?",
     sentence: "What's new at",
     gives: "New jobs, funding, launches, new offices, new leaders and more from the last days, each with its date and why it matters.",
+    brief: "New jobs, funding, launches and offices, each with its date.",
     paidWhen: "at least one event is proved",
     unit: "the news of a company",
     units: "news checks",

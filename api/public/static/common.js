@@ -50,22 +50,31 @@ export async function copy(button, text) {
   setTimeout(() => (button.textContent = before), 2000);
 }
 
-/** A copy button under every block of code. */
+/** Puts other words into an element and lets them come in softly. */
+export function put(el, text) {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  el.classList.remove("in-now");
+  void el.offsetWidth; // so that the movement starts again
+  el.classList.add("in-now");
+}
+
+/** A copy button on every block of code. */
 for (const box of document.querySelectorAll("[data-copy]")) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "link copy";
+  button.className = "copy";
   button.textContent = "Copy";
   button.setAttribute("aria-live", "polite");
   button.addEventListener("click", () => copy(button, box.querySelector("code").textContent));
   box.append(button);
 }
 
-/** Shows one of the six ways at a time, with a row of words to choose, and puts in the question that is picked. */
+/** Shows one of the six ways at a time, with a row to choose from, and puts in the question that is picked. */
 for (const ways of document.querySelectorAll("[data-ways]")) {
   const all = [...ways.querySelectorAll("[data-one]")];
   const row = document.createElement("div");
-  row.className = "words";
+  row.className = "tabs";
   row.setAttribute("role", "group");
   row.setAttribute("aria-label", "Pick a language or a program");
   const buttons = all.map((one) => {
@@ -77,16 +86,11 @@ for (const ways of document.querySelectorAll("[data-ways]")) {
     return b;
   });
   const questions = ways.querySelector("[data-questions]");
-  const room = all[0].parentElement;
-  // All six lie on top of each other, and the room under them grows and shrinks slowly.
-  const measure = () => (room.style.height = `${ways.querySelector("[data-on]").offsetHeight}px`);
   const show = (now) => {
     all.forEach((one, i) => (one.toggleAttribute("data-on", one === now), buttons[i].setAttribute("aria-pressed", String(one === now))));
     // An MCP server has all three questions in it, so there is nothing to pick.
-    questions.classList.toggle("off", !now.querySelector("[data-question]"));
-    measure();
+    questions.hidden = !now.querySelector("[data-question]");
   };
-  questions.hidden = false;
   questions.addEventListener("click", (event) => {
     const picked = event.target.closest("[data-ask]");
     if (!picked) return;
@@ -96,5 +100,4 @@ for (const ways of document.querySelectorAll("[data-ways]")) {
   ways.prepend(row);
   ways.classList.add("is-ready");
   show(all[0]);
-  new ResizeObserver(measure).observe(ways);
 }

@@ -1,7 +1,5 @@
-// The sentence that answers, on the front page and on the account page: a question, a website, and the answer below.
+// The box that answers, on the front page and on the account page: a question, a website, and the answer below.
 import { $, api, onSubmit } from "./common.js";
-import { field, melt, sizeOf } from "./liquid.js";
-import { ribbon } from "./ribbon.js";
 
 /** <tag class>text</tag>. Text from outside only ever goes in as text. */
 export const el = (tag, text, attrs = {}) => {
@@ -32,102 +30,52 @@ const box = (tag, cls, ...parts) => {
 const short = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 /** Our API gives out only http(s) addresses, and we look once more. */
 const linkTo = (url, text) => (/^https?:\/\//.test(url) ? el("a", text ?? short(url), { href: url, rel: "noopener noreferrer nofollow", target: "_blank" }) : "");
-const mark = (sure) => el("mark", sure === "sure" ? "Sure" : "Likely", { "data-sure": sure });
+const likely = (sure) => (sure === "sure" ? "" : "Likely, so look at the page. ");
 const day = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const kindOf = (s) => `${s.kind[0].toUpperCase()}${s.kind.slice(1)}, ${day(s.date)}`;
-
-/** The pages that prove an answer, each on a thread that comes out of it. */
-function threads(pages) {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("aria-hidden", "true");
-  const list = el("ul", null, { "aria-label": "The pages that say so" });
-  const ways = pages.map((p, i) => {
-    const way = document.createElementNS(NS, "path");
-    way.setAttribute("pathLength", "1");
-    way.style.animationDelay = `${0.35 + i * 0.12}s`;
-    svg.append(way);
-    const li = box("li", "", linkTo(p.url), p.title && el("small", p.title));
-    li.style.animationDelay = `${0.75 + i * 0.12}s`;
-    list.append(li);
-    return way;
-  });
-  const out = box("div", "threads", svg, list);
-  new ResizeObserver(() => {
-    const r = out.getBoundingClientRect();
-    [...list.children].forEach((li, i) => {
-      const b = li.getBoundingClientRect();
-      const x = b.left - r.left + 5, y = b.top - r.top + 13;
-      ways[i].setAttribute("d", y < 60 || x > 12 ? `M5,0C5,${y * 0.55} ${x},${y * 0.25} ${x},${y - 9}` : `M5,0L5,${y - 9}`);
-    });
-  }).observe(out);
-  return out;
-}
+const near = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** The large words of an answer. */
 const BIG = {
-  who: (a) => `${a.name}.`,
+  who: (a) => a.name,
   company: (a) => String(a.facts.what?.value ?? a.facts.name?.value ?? a.website),
-  signals: (a) => a.signals[0].what,
+  signals: (a) => `${a.signals.length} ${a.signals.length === 1 ? "thing" : "things"} happened in ${a.days === 1 ? "one day" : `${a.days} days`}`,
 };
+const commas = (parts) => parts.flatMap((p, i) => (i ? [", ", p] : [p]));
 /** What stands below them. */
 const REST = {
   who: (a) => {
-    const pages = [{ url: a.source, title: a.sources.find((s) => s.url === a.source)?.title }, ...a.sources.filter((s) => s.url !== a.source)].filter((p) => p.url);
-    return [box("p", "job", a.job && `${a.job}. `, mark(a.sure), pages.length === 1 ? ", 1 page says so." : `, ${pages.length} pages say so.`), a.note && el("p", a.note, { class: "why" }), threads(pages)];
+    const pages = [...new Set([a.source, ...a.sources.map((s) => s.url)])].filter(Boolean).slice(0, 4);
+    return [a.job && el("p", a.job, { class: "job" }), pages.length > 0 && box("p", "proof", likely(a.sure), "Proof: ", ...commas(pages.map((p) => linkTo(p)))), a.note && el("p", a.note, { class: "why" })];
   },
   company: (a) => {
     const what = a.facts.what;
-    const lines = Object.entries(FACTS).filter(([name]) => a.facts[name] && !(name === "name" && !what)).map(([name, label], i) => {
+    const lines = Object.entries(FACTS).filter(([name]) => a.facts[name] && !(name === "name" && !what)).map(([name, label]) => {
       const f = a.facts[name];
-      const line = box("div", "", el("dt", label), box("dd", "", el("p", f.said ? `${f.value} (“${f.said}”)` : String(f.value)), box("small", "", `${f.sure === "sure" ? "Sure" : "Likely"}, `, linkTo(f.source))));
-      line.style.animationDelay = `${0.25 + i * 0.06}s`;
-      return line;
+      return box("div", "", el("dt", label), box("dd", "", el("p", f.said ? `${f.value} (“${f.said}”)` : String(f.value)), box("small", "", f.sure === "sure" ? "" : "Likely, ", linkTo(f.source))));
     });
-    const links = Object.entries(a.links ?? {}).flatMap(([name, url], i) => [i ? ", " : "Profiles: ", linkTo(url, name)]);
+    const links = Object.entries(a.links ?? {}).map(([name, url]) => linkTo(url, name)).filter(Boolean);
     const first = what ?? a.facts.name;
-    return [first && box("p", "job", mark(first.sure), ", ", linkTo(first.source)), box("dl", "facts", ...lines), links.length > 0 && box("p", "after", ...links)];
+    return [first && box("p", "proof", likely(first.sure), "Proof: ", linkTo(first.source)), box("dl", "facts", ...lines), links.length > 0 && box("p", "proof", "Profiles: ", ...commas(links))];
   },
-  signals: (a) => {
-    const proof = (s) => box("p", "proof", mark(s.sure), ", ", linkTo(s.source));
-    const [first, ...others] = a.signals;
-    return [
-      el("p", kindOf(first), { class: "job" }), first.why && el("p", first.why, { class: "why" }), proof(first),
-      others.length > 0 && box("ul", "news", ...others.map((s) => box("li", "", el("p", kindOf(s), { class: "after" }), el("h3", s.what), s.why && el("p", s.why, { class: "why" }), proof(s)))),
-      el("p", `${a.signals.length} ${a.signals.length === 1 ? "event" : "events"} in ${a.days === 1 ? "one day" : `${a.days} days`}.`, { class: "after" }),
-    ];
-  },
+  signals: (a) => [
+    box("ul", "news", ...a.signals.map((s) => box("li", "", el("time", near(s.date), { datetime: s.date, title: day(s.date) }), box("div", "", s.what, box("small", "", s.why && `${s.why} `, likely(s.sure), linkTo(s.source)))))),
+  ],
 };
 
-/** Gets the sentence going. `done` hears of every answer. */
+/** Gets the box going. `done` hears of every answer. */
 export function board(done) {
   const form = $("ask");
   const result = $("result");
-  const site = field(form.querySelector(".gap"));
   const picked = () => form.querySelector("[name=kind]:checked");
   const days = $("days-row");
-  const big = el("p", "", { class: "big" });
-  const say = (text) => {
-    big.style.setProperty("--len", String(sizeOf(text)));
-    melt(big, text, { blur: 14 });
-  };
-  /** The large words, and under them something new. */
-  const show = (text, ...parts) => {
-    if (big.parentNode !== result) {
-      big.textContent = "";
-      delete big.dataset.melt;
-      result.replaceChildren(big);
-    }
-    result.replaceChildren(big, box("div", "rest", ...parts));
-    say(text);
-  };
+  const show = (...parts) => result.replaceChildren(box("div", "", ...parts));
+  const big = (text, cls = "") => box("p", text.length > 34 ? "big long" : "big", el("span", text, cls ? { class: cls } : {}));
   /** What stands there before anybody asks. */
   const hello = () => {
     const { gives, after } = picked().dataset;
-    result.replaceChildren(box("div", "rest", el("p", gives, { class: "gives" }), el("p", after, { class: "after" })));
+    show(el("p", gives, { class: "gives" }), el("p", after, { class: "fine" }));
   };
   const turn = () => {
-    melt($("sentence"), picked().dataset.says);
     if (days) days.hidden = picked().value !== "signals";
   };
   form.addEventListener("change", (e) => {
@@ -139,27 +87,25 @@ export function board(done) {
 
   onSubmit(form, $("ask-say"), $("website"), async () => {
     const kind = picked().value;
-    // An empty gap asks for the example, but never at the cost of an account.
+    // An empty box asks for the example, but never at the cost of an account.
     if (form.dataset.to === "/try") $("website").value ||= $("website").placeholder;
     const website = $("website").value.trim();
     if (!website) throw Object.assign(new Error("Type the website of a company, like acme.com."), { status: 400 });
-    site.look();
-    site.busy(true);
     result.setAttribute("aria-busy", "true");
-    const clock = el("span", "", { "aria-hidden": "true", class: "clock" });
+    const clock = el("span", "", { "aria-hidden": "true" });
+    const now = el("p", "", { class: "gives" });
     const steps = [`Opening ${short(website).slice(0, 40)}`, ...DOES[kind]].map((s) => `${s}…`);
-    show(steps[0], box("p", "why", "Reading. This takes 2 to 30 seconds. ", clock));
+    now.textContent = steps[0];
+    show(now, el("span", null, { class: "wait", "aria-hidden": "true" }), box("p", "fine", "2 to 30 seconds. ", clock));
     const t0 = performance.now();
     let at = 0;
     const tick = setInterval(() => (clock.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`), 100);
-    const next = setInterval(() => at < steps.length - 1 && say(steps[++at]), 2400);
+    const next = setInterval(() => at < steps.length - 1 && (now.textContent = steps[++at]), 2400);
     try {
       const a = form.dataset.to === "/try" ? await api("POST", "/try", { ask: kind, website }) : await api("POST", `/v1/${kind}`, { website, ...(kind === "signals" && { days: Number($("days").value) }) });
-      const parts = a.found ? REST[kind](a) : [el("p", a.why === "left_out" ? LEFT_OUT : (a.why ?? ""), { class: "why" }), el("p", "Nothing found is free.", { class: "why" })];
-      if (a.looked_at?.length) parts.push(el("p", `Looked at: ${a.looked_at.join(", ")}.`, { class: "after" }));
-      parts.push(el("p", `${a.website}, ${a.charged_usd ? `cost ${dollars(a.charged_usd)}` : a.found ? "on us" : "free"}, ${a.seconds} seconds${a.cached ? ", from memory" : ""}`, { class: "after" }));
-      show(a.found ? BIG[kind](a) : `${NOTHING[kind]}.`, ...parts);
-      if (a.found) ribbon.pulse++;
+      const cost = `${a.charged_usd ? `Cost ${dollars(a.charged_usd)}` : "Free"}, ${a.seconds} seconds${a.cached ? ", from memory" : ""}`;
+      const none = [el("p", a.why === "left_out" ? LEFT_OUT : (a.why ?? ""), { class: "why" }), a.looked_at?.length > 0 && el("p", `Looked at: ${a.looked_at.join(", ")}.`, { class: "proof" })];
+      show(el("p", a.website, { class: "about" }), big(a.found ? BIG[kind](a) : NOTHING[kind], a.found && kind === "who" ? "pen" : ""), ...(a.found ? REST[kind](a) : none), el("p", cost, { class: "fine" }));
       await done?.(kind, a);
     } catch (e) {
       hello();
@@ -167,7 +113,6 @@ export function board(done) {
     } finally {
       clearInterval(tick);
       clearInterval(next);
-      site.busy(false);
       result.removeAttribute("aria-busy");
     }
   });

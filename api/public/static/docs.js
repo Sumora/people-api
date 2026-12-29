@@ -1,5 +1,4 @@
 import "./common.js";
-import { reach } from "./liquid.js";
 
 // The list at the side shows where you are.
 const links = new Map([...document.querySelectorAll(".toc a")].map((a) => [a.hash.slice(1), a]));
@@ -14,22 +13,6 @@ function look() {
   now?.setAttribute("aria-current", "true");
   on = now;
 }
-// The list stays where it is while the dark grounds pass under it, so each of its lines takes the colour that can be read there.
-const list = document.querySelector(".toc");
-const dark = [...document.querySelectorAll(".band .ground")];
-function shade() {
-  if (getComputedStyle(list).position !== "sticky") return;
-  const near = dark.filter((e) => ((r) => r.bottom > -99 && r.top < innerHeight + 99)(e.getBoundingClientRect())).map((e) => reach(e, list.getBoundingClientRect().left + 50));
-  for (const a of links.values()) {
-    const b = a.getBoundingClientRect();
-    const mid = (b.top + b.bottom) / 2;
-    a.toggleAttribute("data-ink", near.some(([from, to]) => mid > from && mid < to));
-    // Right on an edge no colour can be read.
-    a.toggleAttribute("data-cut", near.some((ends) => ends.some((y) => Math.abs(y - mid) < 12)));
-  }
-}
-setInterval(shade, 300); // the edges move by themselves too
 let asked = 0;
-addEventListener("scroll", () => (asked ||= requestAnimationFrame(() => ((asked = 0), look(), shade()))), { passive: true });
+addEventListener("scroll", () => (asked ||= requestAnimationFrame(() => ((asked = 0), look()))), { passive: true });
 look();
-shade();

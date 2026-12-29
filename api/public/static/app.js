@@ -1,27 +1,15 @@
 import { board, dollars, el } from "./ask.js";
-import { $, api, copy, onSubmit } from "./common.js";
-import { field, melt } from "./liquid.js";
-import { ribbon } from "./ribbon.js";
+import { $, api, copy, onSubmit, put } from "./common.js";
 
-// The ribbon is as long as what is left of all credit this account ever got.
-let got = Number($("left").dataset.got);
-let was = Number($("left").textContent.slice(1));
-const measure = (left) => {
-  got += Math.max(0, left - was); // some was bought
-  was = left;
-  ribbon.left = got > 0 ? Math.min(1, left / got) : 0;
-  $("left").toggleAttribute("data-empty", left <= 0);
-  $("left").dataset.long = Math.min(8, dollars(left).length);
-  dispatchEvent(new Event("ribbon"));
-};
-measure(was);
+const isEmpty = (left) => $("left").toggleAttribute("data-empty", left <= 0);
+isEmpty(Number($("left").textContent.slice(1)));
 
 async function refresh() {
   const me = await api("GET", "/v1/account");
   const left = dollars(me.credit_left_usd);
-  measure(me.credit_left_usd);
-  melt($("left"), left, { blur: 14 });
-  melt($("answers"), Math.floor(Math.round(me.credit_left_usd * 1e6) / Math.max(1, Math.round(me.prices_usd.who * 1e6))).toLocaleString("en-US"));
+  isEmpty(me.credit_left_usd);
+  put($("left"), left);
+  put($("answers"), Math.floor(Math.round(me.credit_left_usd * 1e6) / Math.max(1, Math.round(me.prices_usd.who * 1e6))).toLocaleString("en-US"));
   $("sure-left").textContent = left;
   $("used").textContent = dollars(me.used_today_usd);
   $("count").textContent = me.questions_today;
@@ -79,7 +67,6 @@ const back = new URLSearchParams(location.search).get("bought");
 if (back && $("bought")) lookForCredit(back);
 
 // Keys
-const name = field($("make-key").querySelector(".gap"));
 function countKeys() {
   $("no-keys").hidden = $("keys").children.length > 0;
 }
@@ -87,9 +74,8 @@ function countKeys() {
 onSubmit($("make-key"), $("key-say"), $("key-name"), async () => {
   const k = await api("POST", "/v1/keys", { name: $("key-name").value });
   $("key-name").value = "";
-  name.look();
   $("new-key").hidden = false;
-  melt($("key"), k.api_key, { blur: 18, ms: 1400 });
+  $("key").textContent = k.api_key;
   const li = el("li", null, { "data-id": k.id });
   li.append(el("strong", k.name), el("code", `ppl_live_…${k.last4}`), el("span", "just made"), el("button", "Delete", { type: "button", class: "link", "data-delete": "", "aria-label": `Delete the key ${k.name}` }));
   $("keys").append(li);
@@ -97,7 +83,7 @@ onSubmit($("make-key"), $("key-say"), $("key-name"), async () => {
   $("key-label").focus();
 });
 
-$("copy-key").addEventListener("click", (e) => copy(e.currentTarget, $("key").dataset.melt));
+$("copy-key").addEventListener("click", (e) => copy(e.currentTarget, $("key").textContent));
 
 // The first click asks, the second one deletes.
 $("keys").addEventListener("click", async (event) => {
@@ -115,7 +101,7 @@ $("keys").addEventListener("click", async (event) => {
   const li = button.closest("li");
   try {
     await api("DELETE", `/v1/keys/${encodeURIComponent(li.dataset.id)}`);
-    if (li.querySelector("code").textContent.slice(-4) === $("key").dataset.melt?.slice(-4)) $("new-key").hidden = true;
+    if (li.querySelector("code").textContent.slice(-4) === $("key").textContent.slice(-4)) $("new-key").hidden = true;
     li.remove();
     countKeys();
     $("key-name").focus();
@@ -139,3 +125,11 @@ $("sure-yes").addEventListener("click", async () => {
     $("sure-say").textContent = e.message;
   }
 });
+
+// A link to something behind a line that opens
+const open = () => {
+  const at = document.getElementById(location.hash.slice(1));
+  if (at?.tagName === "DETAILS") at.open = true;
+};
+addEventListener("hashchange", open);
+open();

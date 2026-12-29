@@ -47,8 +47,6 @@ To put it online, see [DEPLOY.md](DEPLOY.md).
 | `src/mcp.ts` | The MCP server, with and without a handshake |
 | `src/openapi.ts` | The description. A test holds real answers against it |
 | `src/pages/`, `public/static/` | The web pages. No framework, no build step, nothing from other servers |
-| `public/static/ribbon.js` | The ribbon behind the words, in plain WebGL2. It runs through the marks that `way` in `layout.ts` puts into a page |
-| `public/static/liquid.js` | What else moves on every page: words that melt into others, the line under a word that somebody types, the edges of the coloured grounds |
 
 ## Rules of this code
 
