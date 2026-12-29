@@ -1,8 +1,8 @@
 # Sumora Free API
 
-[![A website is typed into the sentence Who runs, and the name of the person melts into place, with the pages that prove it](live.webp)](https://trysumora.com/people-api)
+[![basecamp.com is typed in and the name of who runs it appears with its proof; then trysumora.com, and companies appear that may need what it sells](live.webp)](https://trysumora.com/people-api)
 
-Give it a company's website. It answers four questions, and each answer comes with the page that proves it.
+Give it a company's website. It answers four questions, and each answer comes with the page that proves it. [Try it on the page](https://trysumora.com/people-api), without an account. (The film shows answers from the copy; a new website takes about ten seconds.)
 
 | Question | Ask | You get |
 | - | - | - |
@@ -32,7 +32,15 @@ curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorizat
 
 **For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)).
 
-**Run it yourself:** [`finder/`](finder) works alone on your computer, with your own keys. [`api/`](api) is the hosted service around it: accounts, credit, limits, MCP.
+**Run it yourself**, with your own keys ([which ones](finder#keys)):
+
+```sh
+pip install "people-finder @ git+https://github.com/Sumora/people-api#subdirectory=finder"
+export GEMINI_API_KEY=...  LINKUP_API_KEY=...
+people-finder acme.com
+```
+
+[`finder/`](finder) works alone on your computer. [`api/`](api) is the hosted service around it: accounts, credit, limits, MCP.
 
 ## How good is it?
 
