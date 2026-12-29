@@ -73,6 +73,20 @@ SERVICES: dict[str, tuple[re.Pattern[str], str, str]] = {
     "smartrecruiters": (re.compile(rf"(?:careers|jobs|api)\.smartrecruiters\.com/(?:v1/companies/)?(?!v1|oneclick|my-applications){_NAME}", re.I),
                         "https://api.smartrecruiters.com/v1/companies/{}/postings?limit=100", "https://careers.smartrecruiters.com/{}"),
 }  # fmt: skip
+#: What stands in every link to a board of this service. Most pages have none of them, and to look for a word in a page of some megabytes takes a
+#: hundredth of the time that a pattern takes.
+_IN_ITS_LINKS = {
+    "greenhouse": ".greenhouse.io/",
+    "lever": ".lever.co/",
+    "lever.eu": ".eu.lever.co/",
+    "ashby": ".ashbyhq.com/",
+    "workable": "apply.workable.com/",
+    "recruitee": ".recruitee.com",
+    "personio": ".jobs.personio.de",
+    "personio.com": ".jobs.personio.com",
+    "teamtailor": ".teamtailor.com",
+    "smartrecruiters": ".smartrecruiters.com/",
+}
 _NO_NAME = frozenset(
     [
         "www",
@@ -142,7 +156,10 @@ def boards(text: str, url: str = "") -> list[Board]:
     if "teamtailor-cdn.com" in text and re.search(r"/(?:jobs|departments)\b", text):
         found["teamtailor", ""] = Board("teamtailor", host(url))
     text = text.replace("\\/", "/").replace("\\u002F", "/")[:4_000_000]
+    low = text.lower()
     for service, (link, _, _) in SERVICES.items():
+        if _IN_ITS_LINKS[service] not in low:
+            continue
         for one in link.finditer(text):
             name = unquote(one[1]).rstrip(".")
             if name.lower() not in _NO_NAME and not name.lower().endswith((".js", ".css", ".png")):

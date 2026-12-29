@@ -189,6 +189,36 @@ def test_boards_are_found_and_only_its_own_counts():
     assert j.its_boards(other, ("Acme",), alone=False) == [] and j.its_boards(other, ("Acme",), alone=True) == other
 
 
+LINKS = {
+    "greenhouse": "https://Boards.Greenhouse.io/embed/job_board?for=acme",
+    "lever": "https://jobs.LEVER.co/acme",
+    "lever.eu": "https://jobs.eu.lever.co/acme",
+    "ashby": "https://jobs.ashbyhq.com/acme",
+    "workable": "https://apply.workable.com/acme/",
+    "recruitee": "https://acme.recruitee.com/",
+    "personio": "https://acme.jobs.personio.de/",
+    "personio.com": "https://acme.jobs.personio.com/",
+    "teamtailor": "https://acme.teamtailor.com/jobs",
+    "smartrecruiters": "https://careers.smartrecruiters.com/acme",
+}
+
+
+@pytest.mark.parametrize("service", list(j.SERVICES))
+def test_a_link_to_each_service_is_found_in_a_long_page(service):
+    page = f'<p>x</p><a href="https://example.com/a">x</a>{"." * 5000}<a href="{LINKS[service]}">Jobs</a>'
+    assert [(one.service, one.name) for one in j.boards(page)] == [(service, "acme")]
+    assert [(one.service, one.name) for one in j.boards(page.replace("/", "\\/"))] == [(service, "acme")]
+
+
+def test_a_page_without_a_board_is_not_searched_for_one(monkeypatch):
+    class Never:
+        def finditer(self, text):
+            raise AssertionError("searched")
+
+    monkeypatch.setattr(j, "SERVICES", {name: (Never(), *rest) for name, (_, *rest) in j.SERVICES.items()})
+    assert j.boards('<a href="https://example.com/jobs">Jobs</a>') == []
+
+
 def test_a_page_of_jobs_by_teamtailor_has_an_address_of_its_own():
     [one] = j.boards(
         '<script src="https://assets-aws.teamtailor-cdn.com/x.js"></script><a href="/jobs">Jobs</a>',
