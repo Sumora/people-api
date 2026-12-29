@@ -47,7 +47,20 @@ Of the 36 names it called "sure", 32 were right. So: trust "sure", check "likely
 
 An earlier build had already been tried on the same 79 companies and got 52 right.
 
-It is about the People question only. We have not compared the other two with anybody.
+**Again, with open-source tools (29 December, 30 new companies, all with the same small model and the same search):** this finder 23 right, [Local Deep Research](https://github.com/LearningCircuit/local-deep-research) 22, [CEO Finder](https://github.com/Aboodseada1/CEO-Finder) 17, [ScrapeGraphAI](https://github.com/ScrapeGraphAI/Scrapegraph-ai) 11. We and Local Deep Research are level.
+
+**Company facts (28 December, 60 companies, seven facts each):**
+
+| | right of 420 | wrong | undecided | nothing said |
+| - | - | - | - | - |
+| **Our company finder** | **281** | 7 | 6 | 126 |
+| [Crawl4AI](https://github.com/unclecode/crawl4ai) | 247 | 12 | 3 | 158 |
+| ScrapeGraphAI | 222 | 12 | 4 | 182 |
+| People Data Labs, free file | 151 | 24 | 21 | 224 |
+
+On websites that open, Crawl4AI is as good as we are (247 to our 250 at 51 companies). Our lead comes from websites it could not open. We knew the size of only 4 of the 60 companies, the free People Data Labs file of 23. All tools, all votes and what this cannot tell you: [trysumora.com/benchmark](https://trysumora.com/benchmark).
+
+**Signals** are being tested against others now. Our own check: 202 of 226 events right.
 
 **What a right name costs:** with the hits of that test and today's prices about 0.7 cents here, 0.8 at Treg and 2.0 at Monid. One call costs less at Treg, but it names nobody more often. On your own computer you pay your model (about 0.2 cents a company) and your search service, and us nothing.
 
