@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isGeneralMail, withoutContacts } from "../src/contacts";
 import { text } from "../src/tidy";
-import { ACME, ANN, NEWS, askFor, ask, fakes, join, signal } from "./help";
+import { BUYERS, buyer, ACME, ANN, NEWS, askFor, ask, fakes, join, signal } from "./help";
 
 describe("contacts of a person", () => {
   it("are taken out of free text", () => {
@@ -35,7 +35,7 @@ describe("contacts of a person", () => {
     expect(Date.now() - start).toBeLessThan(1_500);
   });
 
-  it("do not come out of any of the three questions", async () => {
+  it("do not come out of any of the questions", async () => {
     const { key } = await join();
     const f = (value: unknown, more: object = {}) => ({ value, source: "https://acme.com/t", sure: "sure", ...more });
     fakes.finder = (_, path) =>
@@ -43,16 +43,17 @@ describe("contacts of a person", () => {
         "/find": { ...ANN, job: "CEO, bob.ray@acme.com, +1 512 555 0100", doubt: "Ask bob.ray@acme.com.", sources: [{ url: "https://acme.com/t", title: "Bob Ray, 0171 1234567" }] },
         "/company": { ...ACME, facts: { what: f("Call Bob at +1 512 555 0100."), email: f("bob.ray@acme.com"), phone: f("+1 512 555 0100"), register: f("HRB 123456789 B"), address: f("12 Example Street, bob.ray@acme.com") } },
         "/signals": { ...NEWS, signals: [signal({ what: "Bob Ray (bob.ray@acme.com) joins.", why: "Call +1 512 555 0100", title: "bob.ray@acme.com" }), signal({ what: "bob.ray@acme.com" })] },
+        "/buyers": { ...BUYERS, companies: [buyer({ what: "Bob Ray (bob.ray@acme.com) opens a branch.", why: "It needs you. Call +1 512 555 0100" })] },
       })[path];
-    const [who, company, news] = [await ask(key), await askFor("company", key), await askFor("signals", key)];
-    for (const r of [who, company, news]) expect(r.text).not.toMatch(/bob\.ray@|0171/);
+    const [who, company, news, buyers] = [await ask(key), await askFor("company", key), await askFor("signals", key), await askFor("buyers", key)];
+    for (const r of [who, company, news, buyers]) expect(r.text).not.toMatch(/bob\.ray@|0171/);
     expect(who.body).toMatchObject({ job: "CEO", sources: [{ title: "Bob Ray" }] });
     // The company's own number and its number in the register are what was asked for.
     expect(company.body.facts).toMatchObject({ phone: { value: "+1 512 555 0100" }, register: { value: "HRB 123456789 B" }, address: { value: "12 Example Street" } });
     expect(company.body.facts.email).toBeUndefined();
     expect(news.body.signals).toHaveLength(1);
     expect(news.body.signals[0]).toMatchObject({ what: "Bob Ray joins.", title: "" });
-    expect(who.text + news.text).not.toContain("555");
+    expect(who.text + news.text + buyers.text).not.toContain("555");
   });
 });
 

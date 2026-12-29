@@ -2,7 +2,7 @@ import { RULES, cents, usd, usdToMicro, whole, type Env } from "./env";
 import { KINDS, type KindName } from "./kinds";
 import { packs, shopIsOpen } from "./shop";
 
-/** What pages, files for models and the MCP server say about the three questions, so that they all say the same. */
+/** What pages, files for models and the MCP server say about the four questions, so that they all say the same. */
 export const PRODUCT = "Sumora Free API";
 
 export interface Words {
@@ -18,8 +18,10 @@ export interface Words {
   gives: string;
   /** The same in a few words. */
   brief: string;
-  /** You pay when ... */
-  paidWhen: string;
+  /** What the price is for, after "half a cent". */
+  paid: string;
+  /** Whose website it is, for tools and forms. */
+  whose: string;
   /** "2 cents for ..." */
   unit: string;
   units: string;
@@ -35,7 +37,8 @@ export const WORDS: Record<KindName, Words> = {
     sentence: "Who runs",
     gives: "The name of the person in charge and their job.",
     brief: "The name, the job and the page that proves it.",
-    paidWhen: "somebody is named",
+    paid: "when somebody is named",
+    whose: "the company's website",
     unit: "a name",
     units: "names",
   },
@@ -48,7 +51,8 @@ export const WORDS: Record<KindName, Words> = {
     sentence: "What is",
     gives: "What it does, whom it sells to, where it is, its size, its founding year, and its general e-mail address and phone number.",
     brief: "What it does, whom it sells to, where it is and how big.",
-    paidWhen: "at least one fact is proved, beside the name and the links",
+    paid: "when at least one fact is proved, beside the name and the links",
+    whose: "the company's website",
     unit: "the facts about a company",
     units: "companies",
   },
@@ -61,9 +65,24 @@ export const WORDS: Record<KindName, Words> = {
     sentence: "What's new at",
     gives: "New jobs, funding, launches, new offices, new leaders and more from the last days, each with its date and why it matters.",
     brief: "New jobs, funding, launches and offices, each with its date.",
-    paidWhen: "at least one event is proved",
+    paid: "when at least one event is proved",
+    whose: "the company's website",
     unit: "the news of a company",
     units: "news checks",
+  },
+  buyers: {
+    api: "Buyers API",
+    short: "Buyers",
+    tab: "Who could buy",
+    tool: "find_buyers",
+    asks: "Who has a reason to buy from you now?",
+    sentence: "Who could buy from",
+    gives: "Up to ten companies to which something happened lately that makes them need what you sell, each with the day, the reason and the page that says so. No names of people.",
+    brief: "Companies that need what you sell now, each with the reason and the day.",
+    paid: "for each company that is named",
+    whose: "your own website, or the one of the company that sells",
+    unit: "each company that is named",
+    units: "companies that could buy",
   },
 };
 export const NAMES = Object.keys(WORDS) as KindName[];
@@ -153,6 +172,25 @@ const SAID: Record<KindName, () => Record<string, unknown>> = {
     ],
     days: 7,
     looked_at: ["its news page", "its open jobs", "web search"],
+  }),
+  buyers: () => ({
+    found: true,
+    seller: { website: "acme.com", what: "Acme makes booking software for dentists.", buyers: "Dental practices" },
+    companies: [
+      {
+        company: "Bright Smile",
+        website: "brightsmile.example",
+        what: "Bright Smile opened its third practice, in Denver.",
+        kind: "expansion",
+        date: day(4),
+        source: "https://brightsmile.example/news/denver",
+        title: "Hello, Denver",
+        why: "It needs one booking system for all three practices.",
+        sure: "sure",
+      },
+    ],
+    days: 14,
+    looked_at: ["your website", "web search"],
   }),
 };
 

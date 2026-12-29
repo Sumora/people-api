@@ -43,6 +43,8 @@ export const ROUTES: Record<string, Route> = {
   "POST /v1/company": { api: true, run: question("company") },
   "GET /v1/signals": { api: true, run: question("signals") },
   "POST /v1/signals": { api: true, run: question("signals") },
+  "GET /v1/buyers": { api: true, run: question("buyers") },
+  "POST /v1/buyers": { api: true, run: question("buyers") },
 
   // Both keep working when the API is off, but only for people who have an account: they must get in to delete it.
   "POST /v1/signup": {

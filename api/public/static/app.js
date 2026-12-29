@@ -15,7 +15,7 @@ async function refresh() {
   $("count").textContent = me.questions_today;
 }
 
-const SHORT = { who: "People", company: "Company", signals: "Signals" };
+const SHORT = { who: "People", company: "Company", signals: "Signals", buyers: "Buyers" };
 function addRow(kind, a) {
   const tr = el("tr", null, { role: "row" });
   const cell = (text, cls) => el("td", text, { role: "cell", ...(cls && { class: cls }) });

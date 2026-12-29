@@ -2,9 +2,9 @@ import { DAY, MINUTE, RULES, providers, usd, usdToMicro, whole, type Ctx, type E
 import { sha256 } from "./crypto";
 import { askFinder, type Bill } from "./finder";
 import { ApiError, bad } from "./http";
-import { KINDS, type AnyKind, type Fields, type KindName } from "./kinds";
+import { KINDS, countsAs, type AnyKind, type Fields, type KindName } from "./kinds";
 import { blocksFor } from "./leftout";
-import { giveBack, take } from "./limits";
+import { giveBack, take, takeAll } from "./limits";
 import { reserve, settle, settlePot, settlePurse, takeFromPot, takeFromPurse } from "./money";
 import { shopIsOpen } from "./shop";
 import type { Raw } from "./tidy";
@@ -104,7 +104,8 @@ async function run(c: Ctx, accountId: string, q: Question): Promise<Done> {
   const start = Date.now();
   const price = whole(env[q.kind.price], q.kind.price);
   const low = q.search ? whole(env.OWN_KEY_PRICE_MICRO, "OWN_KEY_PRICE_MICRO") : price;
-  const held = await reserve(env, accountId, c.id, price, Math.min(price, low));
+  // Where each thing in an answer has its price, enough for the most of them is held, or what is left, if that is enough for one.
+  const held = await reserve(env, accountId, c.id, price * (q.kind.most ?? 1), Math.min(price, low));
 
   let charge = 0;
   let log: Parameters<typeof settle>[4] = null;
@@ -114,7 +115,7 @@ async function run(c: Ctx, accountId: string, q: Question): Promise<Done> {
     got = await answerFor(c, accountId, q);
     const found = q.kind.found(got.said);
     // The low price is for searches that the caller paid. A key that was never used, or is none, makes nothing cheaper.
-    charge = found ? Math.min(held, got.searches > 0 ? low : price) : 0;
+    charge = found ? Math.min(held, (got.searches > 0 ? low : price) * (q.kind.count?.(got.said) ?? 1)) : 0;
     log = { kind: q.kind.name, website: q.website, found };
   } finally {
     left = await settle(env, accountId, c.id, charge, log);
@@ -185,12 +186,12 @@ const isMiss = (cost: number | null, found: boolean): boolean => cost !== 0 && !
 /** This account's purchases, or the pool that all share, or the pot for our model alone. Never nobody. */
 async function whoPays(env: Env, accountId: string, q: Question): Promise<Payer> {
   if (accountId === GUEST) {
-    const guests = await fromPool(env, GUEST, q.kind.worstMicro, usdToMicro(env.TRY_USD_PER_DAY, "TRY_USD_PER_DAY"), Number.MAX_SAFE_INTEGER);
+    const guests = await fromPool(env, GUEST, q.kind, usdToMicro(env.TRY_USD_PER_DAY, "TRY_USD_PER_DAY"), Number.MAX_SAFE_INTEGER);
     if (!guests) throw poolEmpty(env, false);
     return guests;
   }
   // With a search key of their own only our model is left to pay.
-  const worst = q.search ? RULES.modelWorstMicro : q.kind.worstMicro;
+  const worst = q.search ? modelWorst(q.kind) : q.kind.worstMicro;
   if (await takeFromPurse(env, accountId, worst)) {
     return {
       searches: !q.search,
@@ -201,8 +202,20 @@ async function whoPays(env: Env, accountId: string, q: Question): Promise<Payer>
       },
     };
   }
-  return (q.search ? null : await fromPool(env, accountId, worst)) ?? fromModelPot(env, accountId, q.search !== null);
+  const pool = q.search ? null : await fromPool(env, accountId, q.kind);
+  if (pool) return pool;
+  if (!q.search && q.kind.needsSearch) throw poolEmpty(env, true, true);
+  return fromModelPot(env, accountId, q.kind, q.search !== null);
 }
+
+const modelWorst = (kind: AnyKind): number => kind.modelWorstMicro ?? RULES.modelWorstMicro;
+
+/** A dear question counts as several of the usual ones, but at least one a day is always possible. */
+const placesOf = (worst: number, usual: number, most: number): number => Math.max(1, Math.min(countsAs(worst, usual), most));
+
+/** All dear questions together get only a part of a daily pot, so that the others are not shut out by them. Empty for the usual ones. */
+const dearPart = (kind: AnyKind, pot: string, potMicro: number): { bucket: string; most: number }[] =>
+  countsAs(kind.worstMicro) > 1 ? [{ bucket: `dear:${pot}`, most: Math.floor(potMicro * RULES.dearShare) }] : [];
 
 /**
  * Nothing found is free, so one account may find nothing only so many times a day at the cost of
@@ -212,21 +225,29 @@ async function whoPays(env: Env, accountId: string, q: Question): Promise<Payer>
 async function fromPool(
   env: Env,
   accountId: string,
-  worst: number,
+  kind: AnyKind,
   mostMicro = usdToMicro(env.ACCOUNT_POOL_USD_PER_DAY, "ACCOUNT_POOL_USD_PER_DAY"),
   most = whole(env.FREE_MISSES_PER_DAY, "FREE_MISSES_PER_DAY"),
 ): Promise<Payer | null> {
-  const place = await take(env, `miss:${accountId}`, DAY, most);
-  if (!place.ok) throw missesUsedUp(env, most, true);
-  const share = await take(env, `share:${accountId}`, DAY, mostMicro, worst);
-  if (!share.ok) {
-    await giveBack(env, place);
-    throw shareUsedUp(env);
+  const worst = kind.worstMicro;
+  const places = placesOf(worst, RULES.usualWorstMicro, most);
+  const place = await take(env, `miss:${accountId}`, DAY, most, places);
+  if (!place.ok) throw missesUsedUp(env, most, places, true);
+  const wants = [
+    { bucket: `share:${accountId}`, most: mostMicro },
+    ...(accountId === GUEST ? dearPart(kind, GUEST, mostMicro) : []),
+    ...dearPart(kind, "searches", usdToMicro(env.POOL_USD_PER_DAY, "POOL_USD_PER_DAY")),
+  ];
+  const { taken, full } = await takeAll(env, wants, DAY, worst);
+  if (full) {
+    await giveBack(env, place, places);
+    if (full.at > 0) return null;
+    throw shareUsedUp(env, places > 1);
   }
   const day = await takeFromPot(env, "searches", worst);
   if (!day) {
-    await giveBack(env, share, worst);
-    await giveBack(env, place);
+    for (const one of taken) await giveBack(env, one, worst);
+    await giveBack(env, place, places);
     return null;
   }
   return {
@@ -234,29 +255,35 @@ async function fromPool(
     async settle({ cost }, found) {
       if (cost !== null) {
         await settlePot(env, "searches", day, worst, cost);
-        await giveBack(env, share, worst - cost);
+        for (const one of taken) await giveBack(env, one, worst - cost);
       }
-      if (!isMiss(cost, found)) await giveBack(env, place);
+      if (!isMiss(cost, found)) await giveBack(env, place, places);
     },
   };
 }
 
 /** No search on our account: an own key, or an empty pool. The model still costs us something, so this has an end as well. */
-async function fromModelPot(env: Env, accountId: string, ownKey: boolean): Promise<Payer> {
-  const worst = RULES.modelWorstMicro;
+async function fromModelPot(env: Env, accountId: string, kind: AnyKind, ownKey: boolean): Promise<Payer> {
+  const worst = modelWorst(kind);
   const most = whole(env.OWN_KEY_MISSES_PER_DAY, "OWN_KEY_MISSES_PER_DAY");
-  const place = await take(env, `ownmiss:${accountId}`, DAY, most);
-  if (!place.ok) throw missesUsedUp(env, most, false);
-  const day = await takeFromPot(env, "model", worst);
+  const places = placesOf(worst, RULES.modelWorstMicro, most);
+  const place = await take(env, `ownmiss:${accountId}`, DAY, most, places);
+  if (!place.ok) throw missesUsedUp(env, most, places, false);
+  const { taken, full } = await takeAll(env, dearPart(kind, "model", usdToMicro(env.MODEL_USD_PER_DAY, "MODEL_USD_PER_DAY")), DAY, worst);
+  const day = full ? null : await takeFromPot(env, "model", worst);
   if (!day) {
-    await giveBack(env, place);
+    for (const one of taken) await giveBack(env, one, worst);
+    await giveBack(env, place, places);
     throw ownKey ? modelPotEmpty(env) : poolEmpty(env, false);
   }
   return {
     searches: false,
     async settle({ model }, found) {
-      if (model !== null) await settlePot(env, "model", day, worst, model);
-      if (!isMiss(model, found)) await giveBack(env, place);
+      if (model !== null) {
+        await settlePot(env, "model", day, worst, model);
+        for (const one of taken) await giveBack(env, one, worst - model);
+      }
+      if (!isMiss(model, found)) await giveBack(env, place, places);
     },
   };
 }
@@ -271,9 +298,9 @@ function orElse(env: Env, ownKeyWorks: boolean): string {
   return `${ways.length ? `With ${ways.join(" or ")} it works right now. ` : ""}Nothing was charged.`;
 }
 
-function poolEmpty(env: Env, ownKeyWorks: boolean): ApiError {
+function poolEmpty(env: Env, ownKeyWorks: boolean, needsSearch = false): ApiError {
   const { more, headers } = tomorrow();
-  return new ApiError(503, "free_pool_empty", `The free web searches for today are used up, and this company's own website does not answer the question. They fill up again at 00:00 UTC. ${orElse(env, ownKeyWorks)}`, more, headers);
+  return new ApiError(503, "free_pool_empty", `The free web searches for today are used up, and ${needsSearch ? "this question cannot be answered without them" : "this company's own website does not answer the question"}. They fill up again at 00:00 UTC. ${orElse(env, ownKeyWorks)}`, more, headers);
 }
 
 function modelPotEmpty(env: Env): ApiError {
@@ -281,22 +308,23 @@ function modelPotEmpty(env: Env): ApiError {
   return new ApiError(503, "free_pool_empty", `Your own key pays for the search, but our language model reads the pages, and what that may cost us in a day is used up. It starts again at 00:00 UTC. ${orElse(env, false)}`, more, headers);
 }
 
-function shareUsedUp(env: Env): ApiError {
+function shareUsedUp(env: Env, dear: boolean): ApiError {
   const { more, headers } = tomorrow();
-  return new ApiError(429, "free_share_used_up", `You have used your part of today's free web searches. All accounts share them, so each gets enough for about ${freeNames(env)} names a day. Your next part is there at 00:00 UTC. ${orElse(env, true)}`, more, headers);
+  return new ApiError(429, "free_share_used_up", `You have used your part of today's free web searches. All accounts share them, so each gets enough for about ${freeNames(env)} names a day.${dear ? " This question takes many searches, so a day's part is enough for one or two of them." : ""} Your next part is there at 00:00 UTC. ${orElse(env, true)}`, more, headers);
 }
 
-function missesUsedUp(env: Env, most: number, ownKeyWorks: boolean): ApiError {
+function missesUsedUp(env: Env, most: number, places: number, ownKeyWorks: boolean): ApiError {
   const { more, headers } = tomorrow();
   const why = ownKeyWorks ? "because all accounts share the free web searches" : "because our language model reads the pages each time, also with your own search key";
-  return new ApiError(429, "free_misses_used_up", `Questions that find nothing are free, but only ${most} times a day for each account, ${why}. It starts again at 00:00 UTC. ${orElse(env, ownKeyWorks)}`, more, headers);
+  return new ApiError(429, "free_misses_used_up", `Questions that find nothing are free, but only ${most} times a day for each account, ${why}.${places > 1 ? ` This question costs us more, so it counts as ${places}.` : ""} It starts again at 00:00 UTC. ${orElse(env, ownKeyWorks)}`, more, headers);
 }
 
 // ── Kept copies ──────────────────────────────────────────────────────────────────────────────────
 
 async function withoutLeftOut(env: Env, q: Question, said: unknown): Promise<unknown> {
-  const blocks = await blocksFor(env, q.website);
-  return blocks.hashes.size ? q.kind.withoutLeftOut(blocks, said) : said;
+  const all = await Promise.all([...new Set([q.website, ...(q.kind.speaksOf?.(said) ?? [])])].map((website) => blocksFor(env, website)));
+  for (const blocks of all) if (blocks.hashes.size) said = await q.kind.withoutLeftOut(blocks, said);
+  return said;
 }
 
 /** What else was asked, so that "Acme" and "ACME" share a copy, and 7 days and 30 days do not. */

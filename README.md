@@ -2,17 +2,18 @@
 
 [![A website is typed into the sentence Who runs, and the name of the person melts into place, with the pages that prove it](live.webp)](https://trysumora.com/people-api)
 
-Give it a company's website. It answers three questions, and each answer comes with the page that proves it.
+Give it a company's website. It answers four questions, and each answer comes with the page that proves it.
 
 | Question | Ask | You get |
 | - | - | - |
 | **People:** who runs this company? | `GET /v1/who?website=acme.com` | name, job, how sure, the page that says so |
 | **Company:** what is this company? | `GET /v1/company?website=acme.com` | what it does, where it is, size, year, contact; a proof for each fact |
 | **Signals:** what happened there lately? | `GET /v1/signals?website=acme.com&days=7` | hiring, funding, launches and more, with date, proof and why it matters |
+| **Buyers:** who has a reason to buy from me now? | `GET /v1/buyers?website=your-own.com` | up to ten companies to which something happened that makes them need what you sell, with day, proof and reason. Costs half a cent for each company |
 
 Everything is here: the code that finds, the whole service around it (accounts, keys, credit, payments, limits, MCP), the tests, and [the comparison with others](https://trysumora.com/benchmark). Only our own secret keys are not. MIT licence: you may run it for others too.
 
-**Use ours:** [freeapi.trysumora.com](https://freeapi.trysumora.com). A key takes a minute, comes with $1 of credit and needs no card. An answer costs half a cent, so that is 200 answers. When nothing is found, you pay nothing.
+**Use ours:** [freeapi.trysumora.com](https://freeapi.trysumora.com). A key takes a minute, comes with $1 of credit and needs no card. An answer costs half a cent (buyers: each company), so that is 200 answers. When nothing is found, you pay nothing.
 
 ```sh
 curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorization: Bearer YOUR_KEY"
@@ -61,6 +62,8 @@ An earlier build had already been tried on the same 79 companies and got 52 righ
 On websites that open, Crawl4AI is as good as we are (247 to our 250 at 51 companies). Our lead comes from websites it could not open. We knew the size of only 4 of the 60 companies, the free People Data Labs file of 23. All tools, all votes and what this cannot tell you: [trysumora.com/benchmark](https://trysumora.com/benchmark).
 
 **Signals (29 December, 36 companies, 63 true events): here we lose.** One plain web search with a small model found 23 events and got 18 wrong. [smolagents](https://github.com/huggingface/smolagents) found 17 (13 wrong), [GPT Researcher](https://github.com/assafelovic/gpt-researcher) 16 (22 wrong), our signal finder 8 (1 wrong). It is careful and misses too much; an empty answer does not mean that nothing happened. Pull requests are welcome. That was the version of commit `5068807`. The finder was reworked afterwards (`91ac89b`) to miss less; the new one has not taken a public test yet, so these numbers stay until it does.
+
+**Buyers: not tested in public yet.** It is new. In our own tries too many of its reasons did not hold, so read the page before you write to anybody. We will put a test here when there is one.
 
 **What a right name costs:** with the hits of that test and today's prices about 0.7 cents here, 0.8 at Treg and 2.0 at Monid. One call costs less at Treg, but it names nobody more often. On your own computer you pay your model (about 0.2 cents a company) and your search service, and us nothing.
 

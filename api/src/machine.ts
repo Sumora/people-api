@@ -1,5 +1,6 @@
 import type { Ctx } from "./env";
 import { RULES, providers } from "./env";
+import { BUYER_DAYS, MOST_BUYERS, REASON_KINDS } from "./kinds/buyers";
 import { SIGNAL_KINDS, DAYS, MOST_SIGNALS } from "./kinds/signals";
 import { NAMES, NETWORKS, PRODUCT, WORDS, example, numbers, readable } from "./words";
 
@@ -10,15 +11,15 @@ export function llmsTxt(c: Ctx): string {
   const n = numbers(c.env);
   return `# ${PRODUCT}
 
-> One key, three APIs about companies: people, facts and signals. Every answer comes with the page that says so and with how sure it is. Open source (MIT). ${n.credit} of free credit for each person, no card.
+> One key, four APIs about companies: people, facts, signals and buyers. Every answer comes with the page that says so and with how sure it is. Open source (MIT). ${n.credit} of free credit for each person, no card.
 
-${NAMES.map((k) => `- ${WORDS[k].api}: GET ${o}/v1/${k}?website=acme.com - ${WORDS[k].asks} ${WORDS[k].gives} ${n.price[k]} when ${WORDS[k].paidWhen}.`).join("\n")}
+${NAMES.map((k) => `- ${WORDS[k].api}: GET ${o}/v1/${k}?website=acme.com - ${WORDS[k].asks} ${WORDS[k].gives} ${n.price[k]} ${WORDS[k].paid}.`).join("\n")}
 
-Nothing found is free, and so is every error. When your own web search key paid for the search, an answer costs ${n.ownPrice}.
+Nothing found is free, and so is every error. When your own web search key paid for the search, an answer costs ${n.ownPrice}, from the Buyers API each company.
 
 ## Set it up for your user
 
-1. If you can add MCP servers, add ${o}/mcp (streamable HTTP) with the header "Authorization: Bearer <key>". It has three tools: ${NAMES.map((k) => WORDS[k].tool).join(", ")}. For example:
+1. If you can add MCP servers, add ${o}/mcp (streamable HTTP) with the header "Authorization: Bearer <key>". It has four tools: ${NAMES.map((k) => WORDS[k].tool).join(", ")}. For example:
    claude mcp add --transport http sumora ${o}/mcp --header "Authorization: Bearer <key>"
 2. If you cannot, save ${o}/SKILL.md as a skill, or call the addresses above with the header "Authorization: Bearer <key>".
 3. The key: a person gets one at ${o}/start with an e-mail address and a code. You can also do it for them: POST ${o}/v1/signup with {"email": "..."}, ask them for the six digits they got by mail, then POST ${o}/v1/signup/verify with {"email": "...", "code": "..."}. Ask before you use their address.
@@ -27,7 +28,8 @@ Nothing found is free, and so is every error. When your own web search key paid 
 
 ## Good to know
 
-- Signals take "days", from ${DAYS.least} to ${DAYS.most} (${DAYS.usual} if you say nothing).
+- Signals and buyers take "days", from ${DAYS.least} to ${DAYS.most} (signals ${DAYS.usual}, buyers ${BUYER_DAYS.usual} if you say nothing).
+- For buyers, send the website of the company that SELLS, usually your user's own. It takes about 25 seconds. On free credit it works once or twice a day, because it takes many searches.
 - "sure" means nothing spoke against it. "likely" means: look at the source yourself. Answers can be wrong, so always show the source.
 - No private e-mail addresses, no private phone numbers, no lists of people.
 - ${NETWORKS}
@@ -55,20 +57,22 @@ export function skillMd(c: Ctx): string {
   const n = numbers(c.env);
   return `---
 name: sumora-free-api
-description: Look up a company from its website. Finds who runs it (owner, founder, managing director, CEO), the facts about it (what it does, customers, town, size, founding year, contact) and what happened there lately (hiring, funding, launches, new offices, new leaders). Every answer has a source. Use when somebody asks one of these about a company and you know its website. Not for private e-mail addresses or phone numbers.
+description: Look up a company from its website. Finds who runs it (owner, founder, managing director, CEO), the facts about it (what it does, customers, town, size, founding year, contact) and what happened there lately (hiring, funding, launches, new offices, new leaders). From a seller's own website it also finds companies with a fresh reason to buy from them. Every answer has a source. Use when somebody asks one of these about a company and you know its website, or asks who could buy from them now. Not for private e-mail addresses or phone numbers.
 ---
 
 # Look up a company
 
-Three questions, one key:
+Four questions, one key:
 
 \`\`\`sh
-${NAMES.map((k) => `# ${WORDS[k].asks}\ncurl -s "${o}/v1/${k}?website=acme.com${k === "signals" ? `&days=${DAYS.usual}` : ""}" -H "Authorization: Bearer $SUMORA_API_KEY"`).join("\n\n")}
+${NAMES.map((k) => `# ${WORDS[k].asks}\ncurl -s "${o}/v1/${k}?website=acme.com${k === "signals" ? `&days=${DAYS.usual}` : k === "buyers" ? `&days=${BUYER_DAYS.usual}` : ""}" -H "Authorization: Bearer $SUMORA_API_KEY"`).join("\n\n")}
 \`\`\`
 
 The key is in the environment variable SUMORA_API_KEY. If it is not set, ask the user to get a free one at ${o}/start. Never write a key into a file that is shared.
 
-For the person, add \`company\` (the name) and \`country\` (two letters) if you know them: they help with common names. For signals, \`days\` goes from ${DAYS.least} to ${DAYS.most}.
+For the person, add \`company\` (the name) and \`country\` (two letters) if you know them: they help with common names. For signals and buyers, \`days\` goes from ${DAYS.least} to ${DAYS.most}.
+
+For buyers, \`website\` is the one of the company that sells, usually your user's own, and never the one of a buyer.
 
 ## The answers
 
@@ -77,6 +81,7 @@ ${NAMES.map((k) => `### /v1/${k}\n\n\`\`\`json\n${readable(example(c.env, k))}\n
 - \`sure\` is "sure" or "likely". Tell the user which, and give them the \`source\`. With "likely", open the source first.
 - A fact that nobody could prove is not there. Say that it is not known. Do not fill it in yourself.
 - There are at most ${MOST_SIGNALS} signals, the newest first. \`kind\` is one of: ${SIGNAL_KINDS.join(", ")}.
+- There are at most ${MOST_BUYERS} \`companies\` that could buy, the strongest reason first. Check \`seller\` first: it says what we think your user sells. \`why\` is our conclusion, the event in \`what\` is what the source says. Show both and let your user judge. \`kind\` is one of: ${REASON_KINDS.join(", ")}.
 - \`found: false\` is an answer too: nothing could be proved, \`why\` says why, and it was free. Say so. Do not guess.
 - \`why: "left_out"\` means that a person asked not to be shown. Do not look for them elsewhere.
 - ${NETWORKS}
@@ -84,7 +89,7 @@ ${NAMES.map((k) => `### /v1/${k}\n\n\`\`\`json\n${readable(example(c.env, k))}\n
 
 ## Money and limits
 
-${NAMES.map((k) => `- ${WORDS[k].api}: ${n.price[k]} when ${WORDS[k].paidWhen}.`).join("\n")}
+${NAMES.map((k) => `- ${WORDS[k].api}: ${n.price[k]} ${WORDS[k].paid}.`).join("\n")}
 - Nothing found and errors: free. ${RULES.asksPerMinute} questions a minute, ${RULES.asksAtOnce} at once. An answer takes 2 to 30 seconds. Send an \`Idempotency-Key\` when you may have to repeat a question.
 - 402 credit_used_up: the credit is gone. Tell the user; do not try again.${n.packs.length ? ` They can buy more at ${o}/app#buy. You cannot pay for them.` : ""}
 - 429 slow_down: wait as many seconds as \`Retry-After\` says.

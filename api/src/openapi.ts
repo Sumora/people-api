@@ -1,5 +1,6 @@
 import { RULES, type Env } from "./env";
 import { FACT_NAMES, SIZES, type FactName } from "./kinds/company";
+import { BUYER_DAYS, MOST_BUYERS, REASON_KINDS } from "./kinds/buyers";
 import { DAYS, MOST_SIGNALS, SIGNAL_KINDS } from "./kinds/signals";
 import type { KindName } from "./kinds";
 import { NAMES, PRODUCT, WORDS, example, numbers } from "./words";
@@ -51,12 +52,13 @@ const TAKES: Record<KindName, Record<string, object>> = {
   who: { company: { type: "string", maxLength: 200, description: "The company's name, if you know it." }, country },
   company: { country },
   signals: { days: { type: "integer", minimum: DAYS.least, maximum: DAYS.most, default: DAYS.usual, description: "How many days to look back." } },
+  buyers: { days: { type: "integer", minimum: BUYER_DAYS.least, maximum: BUYER_DAYS.most, default: BUYER_DAYS.usual, description: "How many days to look back." } },
 };
-const TITLE: Record<KindName, string> = { who: "Person", company: "Company", signals: "Signals" };
+const TITLE: Record<KindName, string> = { who: "Person", company: "Company", signals: "Signals", buyers: "Buyers" };
 
 function question(env: Env, kind: KindName) {
   const w = WORDS[kind];
-  const description = `${w.gives} Costs ${numbers(env).price[kind]} when ${w.paidWhen}. Nothing found is an answer too, and free.`;
+  const description = `${w.gives} Costs ${numbers(env).price[kind]} ${w.paid}. Nothing found is an answer too, and free.`;
   const said = { description: "The answer.", content: { "application/json": { schema: ref(`${TITLE[kind]}Answer`), example: example(env, kind) } } };
   const more = Object.entries(TAKES[kind]);
   return {
@@ -81,7 +83,7 @@ function question(env: Env, kind: KindName) {
       parameters: [fresh, ...askHeaders],
       requestBody: body(
         object(
-          { website: text("The company's website.", "acme.com"), ...TAKES[kind], fresh: { type: "boolean", description: "true = look again, do not take a kept answer." } },
+          { website: text(`${w.whose[0]!.toUpperCase()}${w.whose.slice(1)}.`, "acme.com"), ...TAKES[kind], fresh: { type: "boolean", description: "true = look again, do not take a kept answer." } },
           [...more.map(([name]) => name), "fresh"],
         ),
       ),
@@ -132,7 +134,7 @@ export const openapi = (env: Env, origin: string) => ({
   info: {
     title: PRODUCT,
     version: "0.1.0",
-    summary: "One key, three APIs about companies: people, facts and signals, each with proof.",
+    summary: "One key, four APIs about companies: people, facts, signals and buyers, each with proof.",
     description:
       "Give a company's website. Every answer comes with the page that says so and with how sure it is. What nobody can prove is left out. You pay only when something was found. No private e-mail addresses, no private phone numbers, no lists of people.",
     license: { name: "MIT", identifier: "MIT" },
@@ -289,12 +291,36 @@ export const openapi = (env: Env, origin: string) => ({
         days: { type: "integer", minimum: DAYS.least, maximum: DAYS.most },
         looked_at: { type: "array", items: { type: "string" }, description: "Where we looked." },
       }),
+      BuyersAnswer: answerOf("at least one company is named", "12 hours", {
+        seller: {
+          ...object({ website: text("The website that was asked about."), what: maybe("What it sells, as we read it."), buyers: maybe("Whom it sells to, as we read it.") }),
+          description: "Look here first: if this is wrong, so are the companies.",
+        },
+        companies: {
+          type: "array",
+          maxItems: MOST_BUYERS,
+          description: "The strongest reason first. Each one has its price.",
+          items: object({
+            company: text("What it is called."),
+            website: text("Its own website."),
+            what: text("What happened there, in one sentence."),
+            kind: { enum: REASON_KINDS },
+            date: { type: "string", format: "date", description: "The day on which it became public." },
+            source: uri("The page that says so."),
+            title: text("The title of that page."),
+            why: text("Why it needs now what the seller sells. This is a conclusion, not a quote."),
+            sure: how,
+          }),
+        },
+        days: { type: "integer", minimum: BUYER_DAYS.least, maximum: BUYER_DAYS.most },
+        looked_at: { type: "array", items: { type: "string" }, description: "Where we looked." },
+      }),
       Account: object({
         credit_left_usd: money("What is left."),
         used_today_usd: money("Since 00:00 UTC."),
         questions_today: { type: "integer", minimum: 0 },
         prices_usd: object(Object.fromEntries(NAMES.map((k) => [k, money(`Price of ${WORDS[k].unit}.`)]))),
-        own_search_key_price_usd: money("Price of an answer when your own search key was used for it."),
+        own_search_key_price_usd: money("Price of an answer when your own search key was used for it, and of each company from the Buyers API."),
         created_at: { type: "string", format: "date-time" },
       }),
       Asked: object({ asked_at: { type: "string", format: "date-time" }, kind: { enum: NAMES }, website: { type: "string" }, found: { type: "boolean" }, charged_usd: money("What it cost.") }),

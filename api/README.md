@@ -1,6 +1,6 @@
 # Sumora Free API: the hosted part
 
-The service around the [finder](../finder): accounts, keys, free credit, credit packs to buy, limits, an MCP server and a few web pages. It is one Cloudflare Worker with a D1 database. One key, three questions about a company: `/v1/who` (People API), `/v1/company` (Company API) and `/v1/signals` (Signals API). The finder itself is Python and runs beside it in a container.
+The service around the [finder](../finder): accounts, keys, free credit, credit packs to buy, limits, an MCP server and a few web pages. It is one Cloudflare Worker with a D1 database. One key, four questions about a company: `/v1/who` (People API), `/v1/company` (Company API), `/v1/signals` (Signals API) and `/v1/buyers` (Buyers API). The finder itself is Python and runs beside it in a container.
 
 You only want answers for yourself? Then you do not need this folder. Use [the finder](../finder) alone, on your own computer.
 
@@ -34,10 +34,10 @@ To put it online, see [DEPLOY.md](DEPLOY.md).
 | - | - |
 | `src/index.ts` | Every address, and the headers of every answer |
 | `src/ask.ts` | The one way of every question from start to end: price, kept copies, who pays for the search, finder, Idempotency-Key |
-| `src/kinds/` | What makes the three questions different: fields, price, how long a copy is kept, what a good answer looks like |
+| `src/kinds/` | What makes the four questions different: fields, price, how long a copy is kept, what a good answer looks like |
 | `src/tidy.ts` | Cuts what the finder says to size: text, links, dates |
 | `src/contacts.ts` | Takes e-mail addresses and telephone numbers out of free text, and knows a general mailbox |
-| `src/words.ts` | What all pages say about the three questions, with prices from the vars, and the examples |
+| `src/words.ts` | What all pages say about the four questions, with prices from the vars, and the examples |
 | `src/money.ts` | Credit, the daily pool and the pot for the model. Every change is one transaction |
 | `src/shop.ts` | Credit packs: the checkout, and the signed messages about payments and refunds |
 | `src/accounts.ts` | Codes, keys, sessions, deleting an account |
@@ -55,6 +55,7 @@ Please keep these when you send a pull request. There is a test for each.
 - **Money never goes below zero.** Take the price first, ask then, settle last. The balance is always the sum of the ledger.
 - **Nothing found and errors are free.** But whatever cost us something and is not charged is a miss, also for somebody who is left out. One account may have `FREE_MISSES_PER_DAY` of them a day at the cost of the pool that all share, and `OWN_KEY_MISSES_PER_DAY` with an own search key or an empty pool.
 - **Somebody always pays.** Each question takes its worst case out of a purse with an end before it is asked, and is settled after: bought credit, the pool (one account at most `ACCOUNT_POOL_USD_PER_DAY` of it), or the pot for our model (`MODEL_USD_PER_DAY`).
+- **A dear question empties nothing faster.** One that may cost us more than `usualWorstMicro` counts as several wherever questions are counted (free misses, tries without an account), and all of them together get only half of each daily pot (`dearShare`). The dollar limits of an account and of the pots are the same for it.
 - **The low price for an own search key is for a key that was used.** An answer without a search costs the usual price.
 - **A fact without a page that says so is no fact.** It is dropped, whatever the finder thinks of it.
 - **No price is written by hand.** Pages, `openapi.json`, `llms.txt`, `SKILL.md` and the MCP server take it from the vars.
@@ -69,6 +70,6 @@ Please keep these when you send a pull request. There is a test for each.
 
 ## Add a question
 
-Write a new file in `src/kinds/` like the three that are there, add it to `src/kinds/index.ts`, `src/words.ts`, `src/index.ts` and `src/openapi.ts`, and give it a price in `wrangler.jsonc`. Money, limits, copies and errors come by themselves.
+Write a new file in `src/kinds/` like the four that are there, add it to `src/kinds/index.ts`, `src/words.ts`, `src/index.ts` and `src/openapi.ts`, and give it a price in `wrangler.jsonc`. Money, limits, copies and errors come by themselves. Has each thing in the answer a price of its own, as with buyers? Then say `most` and `count`: the price of the most is held, and only what is there is charged.
 
 MIT licence. Work of others: [THIRD-PARTY.md](THIRD-PARTY.md).

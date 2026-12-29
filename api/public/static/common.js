@@ -88,7 +88,7 @@ for (const ways of document.querySelectorAll("[data-ways]")) {
   const questions = ways.querySelector("[data-questions]");
   const show = (now) => {
     all.forEach((one, i) => (one.toggleAttribute("data-on", one === now), buttons[i].setAttribute("aria-pressed", String(one === now))));
-    // An MCP server has all three questions in it, so there is nothing to pick.
+    // An MCP server has all four questions in it, so there is nothing to pick.
     questions.hidden = !now.querySelector("[data-question]");
   };
   questions.addEventListener("click", (event) => {

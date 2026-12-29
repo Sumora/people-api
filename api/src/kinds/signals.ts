@@ -24,10 +24,10 @@ export interface Signals {
   why: string | null;
 }
 
-function daysOf(v: unknown): number {
-  if (v === undefined || v === null || v === "") return DAYS.usual;
+export function daysOf(v: unknown, days = DAYS): number {
+  if (v === undefined || v === null || v === "") return days.usual;
   const n = typeof v === "string" && /^\d{1,3}$/.test(v) ? Number(v) : v;
-  if (typeof n !== "number" || !Number.isInteger(n) || n < DAYS.least || n > DAYS.most) throw bad(`"days" has to be a whole number from ${DAYS.least} to ${DAYS.most}.`);
+  if (typeof n !== "number" || !Number.isInteger(n) || n < days.least || n > days.most) throw bad(`"days" has to be a whole number from ${days.least} to ${days.most}.`);
   return n;
 }
 

@@ -15,9 +15,9 @@ export interface FinderCall {
   days?: number;
   pool: boolean;
 }
-export type Path = "/find" | "/company" | "/signals";
+export type Path = "/find" | "/company" | "/signals" | "/buyers";
 
-const usual = async (_: FinderCall, path: Path): Promise<unknown> => ({ "/find": ANN, "/company": ACME, "/signals": NEWS })[path];
+const usual = async (_: FinderCall, path: Path): Promise<unknown> => ({ "/find": ANN, "/company": ACME, "/signals": NEWS, "/buyers": BUYERS })[path];
 
 /** What stands outside: the finder and the mail service. */
 export const fakes = {
@@ -95,6 +95,22 @@ export const signal = (more: object = {}) => ({ kind: "hiring", what: "Acme look
 export const NEWS = { company: "Acme", days: 7, found: true, signals: [signal()], looked_at: ["its open jobs", "web search"], why: "", searches: 1, cost_usd: 0.008, model_usd: 0.003, seconds: 3, trouble: "" };
 export const NO_NEWS = { ...NEWS, found: false, signals: [], why: "Nothing happened in these days." };
 
+export const buyer = (more: object = {}) => ({ company: "Bright Smile", website: "brightsmile.com", what: "Bright Smile opened its third practice.", kind: "expansion", date: "2026-12-20", source: "https://news.example.com/bright-smile", title: "Third practice", why: "It needs one booking system for all of them.", sure: "sure", ...more });
+export const BUYERS = {
+  seller: { website: "acme.com", what: "Acme makes booking software for dentists.", buyers: "Dental practices" },
+  days: 14,
+  found: true,
+  companies: [buyer(), buyer({ company: "Molar", website: "molar.com", kind: "funding", sure: "likely" })],
+  looked_at: ["your website", "web search"],
+  why: "",
+  searches: 27,
+  cost_usd: 0.15,
+  model_usd: 0.04,
+  seconds: 24,
+  trouble: "",
+};
+export const NO_BUYERS = { ...BUYERS, found: false, companies: [], why: "Nobody with a reason that could be proved was found." };
+
 export interface Said {
   status: number;
   headers: Headers;
@@ -147,7 +163,7 @@ export const joinWeb = (email?: string) => join(email, { headers: web });
 
 export const ask = (key: string, website = "acme.com", o: Parameters<typeof call>[2] = {}) =>
   askFor("who", key, website, o);
-export const askFor = (kind: "who" | "company" | "signals", key: string, website = "acme.com", o: Parameters<typeof call>[2] = {}) =>
+export const askFor = (kind: "who" | "company" | "signals" | "buyers", key: string, website = "acme.com", o: Parameters<typeof call>[2] = {}) =>
   call("GET", `/v1/${kind}?website=${website}`, { ...o, headers: { ...bearer(key), ...o.headers } });
 
 /** The one rule about money: the balance is the sum of the ledger, and never below zero. */

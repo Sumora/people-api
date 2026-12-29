@@ -2,7 +2,7 @@ import { Validator, dereference } from "@cfworker/json-schema";
 import { describe, expect, it, vi } from "vitest";
 import { ROUTES } from "../src/index";
 import { openapi } from "../src/openapi";
-import { NOBODY, NO_FACTS, NO_NEWS, HOME, SHOP, ask, askFor, bearer, call, env, elsewhere, fakes, joinWeb, lastCode, setCredit, web, type Said } from "./help";
+import { NOBODY, NO_BUYERS, NO_FACTS, NO_NEWS, HOME, SHOP, ask, askFor, bearer, call, env, elsewhere, fakes, joinWeb, lastCode, setCredit, web, type Said } from "./help";
 
 const spec = openapi(env, HOME);
 type Op = { responses: Record<string, { content: { "application/json": { schema: object } } }> };
@@ -51,15 +51,17 @@ describe("openapi.json", () => {
     fits("POST", "/v1/who", await post({ website: "acme.com" }, { cookie }));
 
     fakes.reset();
-    for (const kind of ["company", "signals"] as const) {
+    for (const kind of ["company", "signals", "buyers"] as const) {
       fits("GET", `/v1/${kind}`, await askFor(kind, key));
       fits("POST", `/v1/${kind}`, await call("POST", `/v1/${kind}`, { body: { website: "acme.com" }, headers: bearer(key) }));
       fits("GET", `/v1/${kind}`, await askFor(kind, key, "nope"));
     }
     fits("POST", "/v1/signals", await call("POST", "/v1/signals", { body: { website: "acme.com", days: 0 }, headers: bearer(key) }));
-    fakes.finder = (_, path) => (path === "/company" ? NO_FACTS : NO_NEWS);
+    fits("POST", "/v1/buyers", await call("POST", "/v1/buyers", { body: { website: "acme.com", days: 31 }, headers: bearer(key) }));
+    fakes.finder = (_, path) => (path === "/company" ? NO_FACTS : path === "/buyers" ? NO_BUYERS : NO_NEWS);
     fits("GET", "/v1/company", await askFor("company", key, "b.com"));
     fits("GET", "/v1/signals", await askFor("signals", key, "b.com"));
+    fits("GET", "/v1/buyers", await askFor("buyers", key, "b.com"));
     fits("GET", "/v1/company", await askFor("company", key, "c.com", { env: { FREE_MISSES_PER_DAY: "0" } }));
 
     fits("GET", "/v1/account", await call("GET", "/v1/account", { headers: bearer(key) }));
@@ -161,12 +163,12 @@ describe("pages", () => {
   });
 
   it("take every price from the vars, and keep to plain words", async () => {
-    const others = { ...SHOP, PRICE_WHO_MICRO: "70000", PRICE_COMPANY_MICRO: "80000", PRICE_SIGNALS_MICRO: "90000", OWN_KEY_PRICE_MICRO: "6000" };
+    const others = { ...SHOP, PRICE_WHO_MICRO: "70000", PRICE_COMPANY_MICRO: "80000", PRICE_SIGNALS_MICRO: "90000", PRICE_BUYERS_MICRO: "110000", OWN_KEY_PRICE_MICRO: "6000" };
     const { cookie } = await joinWeb();
     for (const p of [...PAGES, "/app", "/llms.txt", "/SKILL.md", "/openapi.json"]) {
       const { text } = await call("GET", p, { env: others, headers: { cookie } });
       expect(text, p).not.toMatch(/\b(1 cent|2 cents|0\.5 cents|half a cent)\b|"charged_usd": 0\.0[12]\b/);
-      if (!["/start", "/remove", "/privacy"].includes(p)) for (const price of ["7 cents", "8 cents", "9 cents"]) expect(text, p).toContain(price);
+      if (!["/start", "/remove", "/privacy"].includes(p)) for (const price of ["7 cents", "8 cents", "9 cents", "11 cents"]) expect(text, p).toContain(price);
       expect(text, p).not.toMatch(/\u2014|\p{Extended_Pictographic}|\b(cheapest|fastest|best)\b/iu);
       expect(text, p).not.toMatch(/People API is made|one tool\b/);
     }

@@ -37,6 +37,8 @@
     "PRICE_WHO_MICRO": "5000",
     "PRICE_COMPANY_MICRO": "5000",
     "PRICE_SIGNALS_MICRO": "5000",
+    // For each company that is named, at most ten. One question can cost far more than it brings: see DEPLOY.md.
+    "PRICE_BUYERS_MICRO": "5000",
     // With an own search key, when it was used. More than what our model costs for a question.
     "OWN_KEY_PRICE_MICRO": "3000",
     "CREDIT_MICRO": "1000000",

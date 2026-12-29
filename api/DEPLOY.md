@@ -53,7 +53,9 @@ npx wrangler containers push sumora-free-api-finder:1        # prints the addres
 
 Take a new tag for each new image. With an address, `wrangler deploy` needs no Docker.
 
-The other vars: `PRICE_WHO_MICRO`, `PRICE_COMPANY_MICRO`, `PRICE_SIGNALS_MICRO`, `OWN_KEY_PRICE_MICRO` and `CREDIT_MICRO` are in millionths of a dollar. `SEARCH_PROVIDERS` lists whose keys callers may bring; do not add `searxng` on a public server. A number with a typing mistake stops the API; it does not make it free.
+The other vars: `PRICE_WHO_MICRO`, `PRICE_COMPANY_MICRO`, `PRICE_SIGNALS_MICRO`, `PRICE_BUYERS_MICRO` (for each company that is named), `OWN_KEY_PRICE_MICRO` and `CREDIT_MICRO` are in millionths of a dollar. `SEARCH_PROVIDERS` lists whose keys callers may bring; do not add `searxng` on a public server. A number with a typing mistake, or one that is missing, stops the API; it does not make it free.
+
+**Look at the price of buyers before you open it.** One such question makes 15 to 47 web searches and reads some 60 pages, and it is paid only for the companies it names. Work out what your search service takes for that, and set `PRICE_BUYERS_MICRO` so that it is worth it. Until then your limits are what protects you: such a question may take at most half of each daily pot, and one account no more than `ACCOUNT_POOL_USD_PER_DAY`, which with 0.30 is one or two of them a day. Bought credit can run out of `PAID_SEARCH_SHARE` long before it is spent when the price is too low.
 
 ## 2. Database and first deploy
 
@@ -114,7 +116,7 @@ API=https://freeapi.your-domain.com
 curl -s $API/openapi.json | head -c 100
 curl -s $API/v1/signup -d '{"email": "you@your-domain.com"}'
 curl -s $API/v1/signup/verify -d '{"email": "you@your-domain.com", "code": "THE CODE"}'
-for q in who company signals; do curl -s "$API/v1/$q?website=a-company-you-know.com" -H "Authorization: Bearer THE KEY"; echo; done
+for q in who company signals buyers; do curl -s "$API/v1/$q?website=a-company-you-know.com" -H "Authorization: Bearer THE KEY"; echo; done
 npx wrangler tail -c wrangler.prod.jsonc
 ```
 

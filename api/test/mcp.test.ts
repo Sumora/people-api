@@ -16,7 +16,9 @@ describe("MCP", () => {
     const note = await call("POST", "/mcp", { body: { jsonrpc: "2.0", method: "notifications/initialized" } });
     expect([note.status, note.text]).toEqual([202, ""]);
     const { tools } = (await rpc("tools/list")).body.result;
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(["find_person", "find_company", "find_signals"]);
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(["find_person", "find_company", "find_signals", "find_buyers"]);
+    expect(tools[3].description).toContain("Costs half a cent of the user's credit for each company that is named");
+    expect(tools[3].inputSchema.properties.days).toMatchObject({ default: 14 });
     expect(tools[1].description).toContain("Costs 1 cent of");
     expect((await call("POST", "/mcp", { body: { jsonrpc: "2.0", id: 1, method: "tools/list" }, env: { PRICE_COMPANY_MICRO: "30000" } })).body.result.tools[1].description).toContain("Costs 3 cents of");
     expect((await rpc("ping")).body.result).toEqual({});

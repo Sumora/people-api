@@ -15,7 +15,7 @@ export default defineConfig({
         bindings: {
           ...vars,
           // The tests have prices and limits of their own, so that a new price breaks no test.
-          PRICE_WHO_MICRO: "20000", PRICE_COMPANY_MICRO: "10000", PRICE_SIGNALS_MICRO: "20000", OWN_KEY_PRICE_MICRO: "5000",
+          PRICE_WHO_MICRO: "20000", PRICE_COMPANY_MICRO: "10000", PRICE_SIGNALS_MICRO: "20000", PRICE_BUYERS_MICRO: "5000", OWN_KEY_PRICE_MICRO: "5000",
           POOL_USD_PER_DAY: "2.50", ACCOUNT_POOL_USD_PER_DAY: "0.30", FREE_MISSES_PER_DAY: "15",
           MIGRATIONS: await readD1Migrations("./migrations"),
           HASH_SALT: "test-salt-test-salt-test",

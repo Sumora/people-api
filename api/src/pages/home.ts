@@ -1,5 +1,6 @@
 import type { Ctx } from "../env";
 import { html } from "../html";
+import { KINDS } from "../kinds";
 import { NAMES, NETWORKS, PRODUCT, WORDS, numbers } from "../words";
 import { board } from "./ask";
 import { fold, forAgent, page } from "./layout";
@@ -9,8 +10,8 @@ export function home(c: Ctx): Response {
   const n = numbers(c.env);
   const o = c.url.origin;
   return page(c, {
-    title: `${PRODUCT}: people, companies and signals, with proof`,
-    description: "Give a company's website. Get who runs it, the facts about it and what happened there lately, each with the page that says so. One key, open source, free credit to start.",
+    title: `${PRODUCT}: people, companies, signals and buyers, with proof`,
+    description: "Give a company's website. Get who runs it, the facts about it and what happened there lately, or from your own website who has a reason to buy from you, each with the page that says so. One key, open source, free credit to start.",
     scripts: ["home.js"],
     body: html`
 <section class="top">
@@ -23,9 +24,9 @@ ${board(c, { to: "/try", help: html`A few questions a day are free, without an a
 
 <section class="sec" id="questions" aria-labelledby="three">
 <div class="w">
-<h2 id="three">One key, three questions</h2>
+<h2 id="three">One key, four questions</h2>
 <ul class="three">
-${NAMES.map((k) => html`<li><h3><a href="/docs#${k}">${WORDS[k].asks}</a></h3><p>${WORDS[k].brief}</p><p>${n.price[k]}</p></li>`)}
+${NAMES.map((k) => html`<li><h3><a href="/docs#${k}">${WORDS[k].asks}</a></h3><p>${WORDS[k].brief}</p><p>${n.price[k]}${KINDS[k].most && " for each company"}</p></li>`)}
 </ul>
 <p class="act"><a class="btn" href="/start">Get a free key</a><span>${n.enough} free, no card</span></p>
 </div>
@@ -36,8 +37,8 @@ ${NAMES.map((k) => html`<li><h3><a href="/docs#${k}">${WORDS[k].asks}</a></h3><p
 <h2 id="price">You pay for answers only</h2>
 <p class="sub">Each person gets ${n.credit} of credit once.${n.packs.length > 0 && " After that you buy credit when you need it. There is no subscription. Prices are without tax."}</p>
 <dl class="fields">
-${NAMES.map((k) => html`<div><dt>${n.price[k]}</dt><dd>${WORDS[k].api}, when ${WORDS[k].paidWhen}</dd></div>`)}
-<div><dt>${n.ownPrice}</dt><dd>With your own search key, when it paid for the search</dd></div>
+${NAMES.map((k) => html`<div><dt>${n.price[k]}</dt><dd>${WORDS[k].api}, ${WORDS[k].paid}</dd></div>`)}
+<div><dt>${n.ownPrice}</dt><dd>With your own search key, when it paid for the search. From the Buyers API each company costs that</dd></div>
 <div><dt>Free</dt><dd>Nothing found, on free credit up to ${n.misses} times a day, and every error</dd></div>
 ${n.packs.map((p) => html`<div><dt>${p.pay}</dt><dd>${p.get} of credit${p.extra && `, ${p.extra} on us`}: ${p.enough}</dd></div>`)}
 </dl>

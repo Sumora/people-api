@@ -31,6 +31,8 @@ export interface Env {
   PRICE_WHO_MICRO: string;
   PRICE_COMPANY_MICRO: string;
   PRICE_SIGNALS_MICRO: string;
+  /** For each company that is named. */
+  PRICE_BUYERS_MICRO: string;
   OWN_KEY_PRICE_MICRO: string;
   CREDIT_MICRO: string;
   POOL_USD_PER_DAY: string;
@@ -87,6 +89,10 @@ export const RULES = {
   removalsInOneList: 200,
   /** The most that our model may cost for one question. */
   modelWorstMicro: 4_000,
+  /** The most that a question of the usual size may cost. A dearer one counts as several, wherever questions are counted. */
+  usualWorstMicro: 20_000,
+  /** The dearer ones together get only this part of each daily pot, so that the others go on. */
+  dearShare: 0.5,
   /** What a name costs us as a rule. Only for sentences like "about 100 names a day". */
   usualNameMicro: 3_000,
   sessionDays: 30,

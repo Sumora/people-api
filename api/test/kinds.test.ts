@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { forget } from "../src/cron";
 import type { Env } from "../src/env";
-import { ACME, ANN, NEWS, NOBODY, NO_FACTS, NO_NEWS, SHOP, ask, askFor, bearer, booksAreRight, call, count, elsewhere, env, fakes, join, setCredit, signal } from "./help";
+import { ACME, ANN, NEWS, NOBODY, NO_BUYERS, NO_FACTS, NO_NEWS, SHOP, ask, askFor, bearer, booksAreRight, call, count, elsewhere, env, fakes, join, setCredit, signal } from "./help";
 
 const pool = async () => (await env.DB.prepare("SELECT used_micro FROM pool").first<number>("used_micro")) ?? 0;
 const misses = async () => (await env.DB.prepare("SELECT n FROM counters WHERE bucket LIKE 'miss:%'").first<number>("n")) ?? 0;
@@ -140,7 +140,7 @@ describe("/v1/signals", () => {
   });
 });
 
-describe("all three", () => {
+describe("all kinds", () => {
   it("keep their copies apart, by question and days, each for its own time", async () => {
     const { key } = await join();
     const cached = async (kind: "who" | "company" | "signals", rest = "acme.com") => (await askFor(kind, key, rest)).body.cached as boolean;
@@ -232,7 +232,7 @@ describe("all three", () => {
     fakes.reset();
     await askFor("company", key);
     expect((await call("GET", "/v1/usage", { headers: bearer(key) })).body.questions).toMatchObject([{ kind: "company", website: "acme.com", found: true, charged_usd: 0.01 }]);
-    expect((await call("GET", "/v1/account", { headers: bearer(key), env: { PRICE_SIGNALS_MICRO: "30000" } })).body.prices_usd).toEqual({ who: 0.02, company: 0.01, signals: 0.03 });
+    expect((await call("GET", "/v1/account", { headers: bearer(key), env: { PRICE_SIGNALS_MICRO: "30000" } })).body.prices_usd).toEqual({ who: 0.02, company: 0.01, signals: 0.03, buyers: 0.005 });
   });
 });
 
@@ -241,7 +241,7 @@ describe("questions that find nothing", () => {
 
   it("are free only so often a day at the cost of the pool", async () => {
     const [a, b] = [await join("a@example.org"), await join("b@example.org")];
-    fakes.finder = (_, p) => ({ "/find": NOBODY, "/company": NO_FACTS, "/signals": NO_NEWS })[p];
+    fakes.finder = (_, p) => ({ "/find": NOBODY, "/company": NO_FACTS, "/signals": NO_NEWS, "/buyers": NO_BUYERS })[p];
     expect((await askFor("who", a.key, "a.com", few)).status).toBe(200);
     expect((await askFor("company", a.key, "a.com", few)).status).toBe(200);
     const r = await askFor("signals", a.key, "a.com", few);

@@ -41,7 +41,7 @@ ${pill(html`<input id="code" class="digits" name="code" type="text" inputmode="n
 
 <section class="sec" id="gets" aria-labelledby="gets-title">
 <div class="w">
-<h2 id="gets-title">One key, three questions</h2>
+<h2 id="gets-title">One key, four questions</h2>
 <ul class="three">
 ${NAMES.map((k) => html`<li><h3><a href="/docs#${k}">${WORDS[k].asks}</a></h3><p>${WORDS[k].brief}</p></li>`)}
 </ul>

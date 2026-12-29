@@ -58,6 +58,22 @@ const ANSWERS = {
     cost_usd: searched ? 0.008 : 0.002,
     trouble: "",
   }),
+  "/buyers": (site, found, searched, ask) => ({
+    seller: { website: site, what: "Acme makes booking software for dentists.", buyers: "Dental practices in the US" },
+    days: ask.days,
+    found: found && searched,
+    companies:
+      found && searched
+        ? [
+            { company: "Bright Smile", website: "brightsmile.example.com", what: "Bright Smile opened its third practice, in Denver.", kind: "expansion", date: day(4), source: "https://brightsmile.example.com/news/denver", title: "Hello, Denver", why: "It needs one booking system for all three practices.", sure: "sure" },
+            { company: "Molar & Sons", website: "molar.example.org", what: "Molar & Sons raised $4 million to open ten practices.", kind: "funding", date: day(9), source: "https://molar.example.org/news/ten", title: "Ten new practices", why: "It needs booking software before the first of them opens.", sure: "likely" },
+          ]
+        : [],
+    looked_at: ["your website", ...(searched ? ["web search"] : [])],
+    why: found && searched ? "" : `Nobody with a reason that could be proved was found in the last ${ask.days} days.`,
+    cost_usd: searched ? 0.15 : 0.002,
+    trouble: "",
+  }),
 };
 
 createServer(async (req, res) => {

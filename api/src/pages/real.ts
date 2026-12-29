@@ -54,8 +54,33 @@ const SAID: Record<KindName, Record<string, unknown>> = {
     why: null,
     website: "linear.app",
   },
+  buyers: {
+    found: true,
+    seller: {
+      website: "walkersands.com",
+      what: "Walker Sands is an integrated marketing and public relations agency for growth-stage and enterprise B2B companies.",
+      buyers: "Growth-stage and enterprise B2B technology, SaaS, ecommerce, and professional services companies mainly in the United States.",
+    },
+    companies: [
+      {
+        company: "Crux",
+        website: "crux.com",
+        what: "Crux closed a $100 million Series C funding round co-led by G2 Venture Partners and CalSTRS.",
+        kind: "funding",
+        date: "2026-12-16",
+        source: "https://crux.com/blog/what-our-100-million-series-c-means-for-crux-clients",
+        title: "What our $100 million Series C means for Crux clients",
+        why: "It needs demand generation and brand messaging because the company has just announced a 100 million dollar Series C funding round.",
+        sure: "sure",
+      },
+    ],
+    days: 14,
+    looked_at: ["your website", "web search"],
+    why: null,
+    website: "walkersands.com",
+  },
 };
-const SECONDS: Record<KindName, number> = { who: 9.7, company: 9.6, signals: 13.8 };
+const SECONDS: Record<KindName, number> = { who: 9.7, company: 9.6, signals: 13.8, buyers: 24.3 };
 
 export function real(env: Env, name: KindName): Record<string, unknown> {
   const n = numbers(env);

@@ -2,6 +2,7 @@ import { RULES, type Ctx } from "../env";
 import { html, type Html } from "../html";
 import type { KindName } from "../kinds";
 import { SIZES, type FactName } from "../kinds/company";
+import { BUYER_DAYS, MOST_BUYERS, REASON_KINDS } from "../kinds/buyers";
 import { DAYS, MOST_SIGNALS, SIGNAL_KINDS } from "../kinds/signals";
 import { NAMES, NETWORKS, PRODUCT, WORDS, numbers, readable } from "../words";
 import { forAgent, ownSearch, page, terminal, ways } from "./layout";
@@ -26,6 +27,10 @@ const ASKS: Record<KindName, Row[]> = {
   signals: [
     ["website", "The company's website. The only field you have to send."],
     ["days", `How far to look back, from ${DAYS.least} to ${DAYS.most} days. ${DAYS.usual} if you say nothing.`],
+  ],
+  buyers: [
+    ["website", "Your own website, or the one of the company that sells. The only field you have to send."],
+    ["days", `How far to look back, from ${BUYER_DAYS.least} to ${BUYER_DAYS.most} days. ${BUYER_DAYS.usual} if you say nothing.`],
   ],
 };
 
@@ -65,6 +70,19 @@ ${rows([
   ["sure", "“sure” or “likely”, see below."],
   ["looked_at", "Where we looked."],
 ])}`,
+  buyers: html`<p>We read what you sell and to whom, think of what has to happen to a company before it needs that, and look for companies to which it happened. There are at most ${MOST_BUYERS} <code>companies</code>, the strongest reason first. Often there are fewer, because we leave out what we cannot prove.</p>
+${rows([
+  ["seller", "What we think you sell, and to whom. Look here first: if this is wrong, so is the rest."],
+  ["company, website", "Who could buy, and its own website. No names of people. For those, ask the People API."],
+  ["what", "What happened there, in one sentence."],
+  ["kind", `One of: ${REASON_KINDS.join(", ")}.`],
+  ["date", "The day on which it became public: 2026-12-27."],
+  ["source, title", "The page that says so."],
+  ["why", "Why they need now what you sell. This is our conclusion, not a quote, so judge it yourself."],
+  ["sure", "“sure” or “likely”, see below."],
+  ["looked_at", "Where we looked."],
+])}
+<p>It takes about 25 seconds and many searches. On free credit it works once or twice a day. This question is new and has not been tested in public yet.</p>`,
 };
 
 const COMMON: Row[] = [
@@ -72,7 +90,7 @@ const COMMON: Row[] = [
   ["why", "Why nothing was found. “left_out” means that a person asked not to be shown."],
   ["website", "The website we looked at."],
   ["charged_usd, credit_left_usd", "What this question cost and what is left."],
-  ["cached", "True if we answered from memory. We keep people and facts for 30 days (3 days if nothing was found), and signals for 12 hours."],
+  ["cached", "True if we answered from memory. We keep people and facts for 30 days (3 days if nothing was found), and signals and buyers for 12 hours."],
   ["request_id", "Name it when you write to us."],
   ["seconds", "How long it took."],
 ];
@@ -108,14 +126,14 @@ export function docs(c: Ctx): Response {
   const n = numbers(c.env);
   return page(c, {
     title: `Docs | ${PRODUCT}`,
-    description: "How to get a key, ask about people, companies and signals, read the answers, and what every error means.",
+    description: "How to get a key, ask about people, companies, signals and buyers, read the answers, and what every error means.",
     here: "/docs",
     scripts: ["docs.js"],
     body: html`
 <section class="top">
 <div class="w">
 <h1>Docs</h1>
-<p class="sub">One key, three questions about a company. For programs there is <a href="/openapi.json">openapi.json</a>, for coding agents <a href="/SKILL.md">SKILL.md</a>.</p>
+<p class="sub">One key, four questions about a company. For programs there is <a href="/openapi.json">openapi.json</a>, for coding agents <a href="/SKILL.md">SKILL.md</a>.</p>
 </div>
 </section>
 <div class="w docs">
@@ -133,7 +151,7 @@ ${terminal("Ask with a JSON body", html`curl "${o}/v1/who" \\
 <p>An answer takes 2 to 30 seconds, so give your program a time limit of two minutes. We always look at the main website: <code>shop.acme.com/about</code> becomes <code>acme.com</code>. Add <code>fresh=1</code> if you do not want an answer from memory.</p>
 
 ${NAMES.map((k) => html`<h2 id="${k}">${WORDS[k].api}</h2>
-<p>${WORDS[k].asks} <code>GET /v1/${k}</code> costs ${n.price[k]} when ${WORDS[k].paidWhen}, otherwise nothing.</p>
+<p>${WORDS[k].asks} <code>GET /v1/${k}</code> costs ${n.price[k]} ${WORDS[k].paid}, otherwise nothing.</p>
 <h3>You send</h3>
 ${rows(ASKS[k])}
 <h3>You get</h3>
@@ -156,21 +174,21 @@ curl ${o}/v1/signup/verify -d '{"email": "you@example.com", "code": "123456"}'`)
 <h2 id="agents">Agents and MCP</h2>
 <p>Paste this into Claude Code, Codex, Cursor or any other agent:</p>
 ${forAgent(o)}
-<p>Or add the MCP server yourself. It stands at <code>${o}/mcp</code>, takes the same key and costs the same. The lines for Claude Code, Codex and Cursor are <a href="#ask">further up</a>. It has three tools:</p>
+<p>Or add the MCP server yourself. It stands at <code>${o}/mcp</code>, takes the same key and costs the same. The lines for Claude Code, Codex and Cursor are <a href="#ask">further up</a>. It has four tools:</p>
 ${rows(NAMES.map((k) => [WORDS[k].tool, WORDS[k].asks]))}
 
 <h2 id="price">Price</h2>
-<dl class="fields">${NAMES.map((k) => html`<div><dt>${n.price[k]}</dt><dd>${WORDS[k].api}, when ${WORDS[k].paidWhen}.</dd></div>`)}<div><dt>Nothing</dt><dd>When nothing was found, and for errors.</dd></div></dl>
+<dl class="fields">${NAMES.map((k) => html`<div><dt>${n.price[k]}</dt><dd>${WORDS[k].api}, ${WORDS[k].paid}.</dd></div>`)}<div><dt>Nothing</dt><dd>When nothing was found, and for errors.</dd></div></dl>
 <p>An answer from memory costs the same. Each person gets ${n.credit} of credit once.${n.packs.length === 0 && " There is nothing to buy yet."}</p>
 ${n.packs.length > 0 && html`<p>After that you buy credit when you need it, <a href="/app#buy">on your account page</a>. There is no subscription, and bought credit does not run out with time.</p>
 <dl class="fields">${n.packs.map((p) => html`<div><dt>${p.pay}</dt><dd>${p.get} of credit, enough for ${p.enough}${p.extra && html`. ${p.extra} is on us`}.</dd></div>`)}</dl>
 <p>A program can ask for a payment link too: <code>POST /v1/buy</code> with <code>{"pack": "${n.packs[0]!.id}"}</code> answers with <code>checkout_url</code>. A person has to open it and pay.</p>`}
 <p>With free credit you can ask for about ${n.freeNames} names a day at most. All free web searches share one pot for each day, and each account gets a part of it. When your part is used up you get <code>free_share_used_up</code>. Your next part is there at 00:00 UTC.${n.packs.length > 0 && " Who has bought credit does not depend on it."}</p>
 <p>When the whole pot is empty we still read the company's own website. If that does not answer the question, you get <code>free_pool_empty</code> and pay nothing.</p>
-<p>Questions that find nothing are free, but they cost us something. So on free credit at most ${n.misses} a day for each account may find nothing, and at most ${n.ownMisses} with your own search key or while the pot is empty. After that you get <code>free_misses_used_up</code>.${n.packs.length > 0 && " Bought credit has no such limit."}</p>
+<p>Questions that find nothing are free, but they cost us something. So on free credit at most ${n.misses} a day for each account may find nothing, and at most ${n.ownMisses} with your own search key or while the pot is empty. A question about buyers takes many searches and counts as several. After that you get <code>free_misses_used_up</code>.${n.packs.length > 0 && " Bought credit has no such limit."}</p>
 
 <h2 id="own-search">Your own search key</h2>
-<p>With a key of your own for a web search an answer costs ${n.ownPrice}, and you do not depend on the pot for free searches. The search service charges you for the searches. If the company's own website was enough and your key was not used, the answer costs the usual price.</p>
+<p>With a key of your own for a web search an answer costs ${n.ownPrice} (from the Buyers API each company), and you do not depend on the pot for free searches. The search service charges you for the searches. If the company's own website was enough and your key was not used, the answer costs the usual price.</p>
 <p>We use the key for this one question. We do not store it, do not log it, and give the answer to nobody else. If the service does not accept it, you get <code>search_key_refused</code> and pay nothing.</p>
 ${ownSearch(c)}
 <p>The first header takes the name of the search service in small letters. If yours is not among those that work, the error lists them.</p>

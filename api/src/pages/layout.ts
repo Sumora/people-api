@@ -94,7 +94,7 @@ const KEY = html`<span data-key>YOUR_KEY</span>`;
 /** The script puts another question here when somebody picks one. */
 const QUESTION = html`<span data-question>who?website=acme.com</span>`;
 
-const ALL = html`One line, all three questions: your agent picks the right one.`;
+const ALL = html`One line, all four questions: your agent picks the right one.`;
 
 /** The ready lines on /start and /docs. The script puts the real key in; it is never part of the page. */
 export function snippets(origin: string): { id: string; title: string; note?: Html; code: Html }[] {
@@ -157,8 +157,8 @@ export const ownSearch = (c: Ctx): Html => terminal("Ask with your own search ke
   -H "X-Search-Provider: ${providers(c.env)[0] ?? ""}" \\
   -H "X-Search-Key: YOUR_SEARCH_KEY"`);
 
-/** Six ways to ask, one at a time, for one of the three questions. Without scripts all six stand below each other. */
+/** Six ways to ask, one at a time, for one of the four questions. Without scripts all six stand below each other. */
 export const ways = (origin: string): Html => html`<div class="ways" data-ways>
-<div class="tabs" data-questions role="group" aria-label="Pick a question" hidden>${NAMES.map((k, i) => html`<button type="button" data-ask="${k}?website=acme.com${k === "signals" ? "&days=7" : ""}" aria-pressed="${i === 0 ? "true" : "false"}">${WORDS[k].tab}</button>`)}</div>
+<div class="tabs" data-questions role="group" aria-label="Pick a question" hidden>${NAMES.map((k, i) => html`<button type="button" data-ask="${k}?website=acme.com${k === "signals" ? "&days=7" : k === "buyers" ? "&days=14" : ""}" aria-pressed="${i === 0 ? "true" : "false"}">${WORDS[k].tab}</button>`)}</div>
 <div class="ways-all">${snippets(origin).map((s) => html`<section aria-labelledby="way-${s.id}" data-one><h3 id="way-${s.id}">${s.title}</h3>${terminal(`${s.title} example`, s.code)}${s.note && html`<p>${s.note}</p>`}</section>`)}</div>
 </div>`;

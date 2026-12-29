@@ -11,7 +11,7 @@ export const el = (tag, text, attrs = {}) => {
 export const dollars = (n) => `$${n.toFixed(n === 0 || Math.round(n * 1000) % 10 === 0 ? 2 : 3)}`;
 
 const LEFT_OUT = "A person at this company asked not to be shown.";
-const NOTHING = { who: "Nobody could be named", company: "Nothing could be proved", signals: "No news could be proved" };
+const NOTHING = { who: "Nobody could be named", company: "Nothing could be proved", signals: "No news could be proved", buyers: "No company with a proved reason" };
 const FACTS = {
   name: "Name", legal_name: "Legal name", industry: "Industry", customers: "Sells to", size: "Size", founded: "Founded", town: "Town", country: "Country",
   address: "Address", email: "E-mail", phone: "Phone", register: "Register",
@@ -20,6 +20,7 @@ const DOES = {
   who: ["Reading who they say they are", "Looking for a page that proves it", "Checking that they are still there"],
   company: ["Reading its own pages", "Looking for the imprint", "Keeping only what a page proves"],
   signals: ["Reading its news and open jobs", "Looking at the date of each", "Leaving out what is old"],
+  buyers: ["Reading what you sell", "Searching for what just happened", "Reading the news", "Opening each company's own website", "Checking the day and the reason", "Leaving out what cannot be proved"],
 };
 
 const box = (tag, cls, ...parts) => {
@@ -39,6 +40,7 @@ const BIG = {
   who: (a) => a.name,
   company: (a) => String(a.facts.what?.value ?? a.facts.name?.value ?? a.website),
   signals: (a) => `${a.signals.length} ${a.signals.length === 1 ? "thing" : "things"} happened in ${a.days === 1 ? "one day" : `${a.days} days`}`,
+  buyers: (a) => `${a.companies.length} ${a.companies.length === 1 ? "company" : "companies"} may need what you sell now`,
 };
 const commas = (parts) => parts.flatMap((p, i) => (i ? [", ", p] : [p]));
 /** What stands below them. */
@@ -60,6 +62,10 @@ const REST = {
   signals: (a) => [
     box("ul", "news", ...a.signals.map((s) => box("li", "", el("time", near(s.date), { datetime: s.date, title: day(s.date) }), box("div", "", s.what, box("small", "", s.why && `${s.why} `, likely(s.sure), linkTo(s.source)))))),
   ],
+  buyers: (a) => [
+    a.seller.what && el("p", `We think this is what you sell: ${a.seller.what}`, { class: "why" }),
+    box("ul", "news", ...a.companies.map((c) => box("li", "", el("time", near(c.date), { datetime: c.date, title: day(c.date) }), box("div", "", box("strong", "", linkTo(`https://${c.website}`, c.company)), ` ${c.why}`, box("small", "", `${c.what} `, likely(c.sure), "Proof: ", linkTo(c.source)))))),
+  ],
 };
 
 /** Gets the box going. `done` hears of every answer. */
@@ -76,7 +82,10 @@ export function board(done) {
     show(el("p", gives, { class: "gives" }), el("p", after, { class: "fine" }));
   };
   const turn = () => {
-    if (days) days.hidden = picked().value !== "signals";
+    const usual = picked().dataset.days;
+    if (!days) return;
+    days.hidden = !usual;
+    if (usual) $("days").value = usual;
   };
   form.addEventListener("change", (e) => {
     if (e.target.name !== "kind") return;
@@ -96,13 +105,13 @@ export function board(done) {
     const now = el("p", "", { class: "gives" });
     const steps = [`Opening ${short(website).slice(0, 40)}`, ...DOES[kind]].map((s) => `${s}…`);
     now.textContent = steps[0];
-    show(now, el("span", null, { class: "wait", "aria-hidden": "true" }), box("p", "fine", "2 to 30 seconds. ", clock));
+    show(now, el("span", null, { class: "wait", "aria-hidden": "true" }), box("p", "fine", kind === "buyers" ? "About 25 seconds. " : "2 to 30 seconds. ", clock));
     const t0 = performance.now();
     let at = 0;
     const tick = setInterval(() => (clock.textContent = `${((performance.now() - t0) / 1000).toFixed(1)} s`), 100);
-    const next = setInterval(() => at < steps.length - 1 && (now.textContent = steps[++at]), 2400);
+    const next = setInterval(() => at < steps.length - 1 && (now.textContent = steps[++at]), kind === "buyers" ? 4000 : 2400);
     try {
-      const a = form.dataset.to === "/try" ? await api("POST", "/try", { ask: kind, website }) : await api("POST", `/v1/${kind}`, { website, ...(kind === "signals" && { days: Number($("days").value) }) });
+      const a = form.dataset.to === "/try" ? await api("POST", "/try", { ask: kind, website }) : await api("POST", `/v1/${kind}`, { website, ...(picked().dataset.days && { days: Number($("days").value) }) });
       const cost = `${a.charged_usd ? `Cost ${dollars(a.charged_usd)}` : "Free"}, ${a.seconds} seconds${a.cached ? ", from memory" : ""}`;
       const none = [el("p", a.why === "left_out" ? LEFT_OUT : (a.why ?? ""), { class: "why" }), a.looked_at?.length > 0 && el("p", `Looked at: ${a.looked_at.join(", ")}.`, { class: "proof" })];
       show(el("p", a.website, { class: "about" }), big(a.found ? BIG[kind](a) : NOTHING[kind], a.found && kind === "who" ? "pen" : ""), ...(a.found ? REST[kind](a) : none), el("p", cost, { class: "fine" }));
