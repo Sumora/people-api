@@ -231,6 +231,13 @@ def test_two_newspapers_or_its_own_website_make_it_sure(pages, asked):
     assert one.sure == "sure" and one.source == "https://boltworks.com/news/lease"
 
 
+def test_a_new_boss_is_never_a_sure_reason(pages, asked):
+    asked["news"].append(
+        row("https://other.example/bolt-moves", "New Leeds office: Bolt Works signs lease", OPENS, ago(2))
+    )
+    assert finder(stories=[story(kind="leadership")]).find("shine.com").companies[0].sure == "likely"
+
+
 def test_nobody_is_an_answer(pages, asked):
     asked["news"] = []
     answer = finder().find("shine.com", 7)

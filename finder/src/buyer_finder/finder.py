@@ -69,6 +69,8 @@ _ENDINGS = {"GB": ("com", "co.uk"), "IN": ("com", "in"), "DE": ("com", "de"), "F
 _BEHIND = re.compile(
     "labs|health|medical|pharma|therapeutics|group|tech|technologies|software|global|bank|energy|foods|robotics|security|online|studios|systems"
 )
+#: A new boss or a new product is a weaker reason than money, a lease or a plant: it never counts as sure, and comes last.
+_WEAKER = ("leadership", "launch")
 _WORTH = {"direct": 0, "likely": 1}
 
 
@@ -203,7 +205,15 @@ class _Run:
         for one in list(self.examining):
             self._until(one, LAST_SECONDS, None)
         kept = self._chosen([one for one in list(self.stories) if not one.no and one.need])
-        kept.sort(key=lambda one: (-one.strength, _WORTH[one.need], not self._is_sure(one), -one.day.toordinal()))
+        kept.sort(
+            key=lambda one: (
+                one.kind in _WEAKER,
+                -one.strength,
+                _WORTH[one.need],
+                not self._is_sure(one),
+                -one.day.toordinal(),
+            )
+        )
         return self._say(kept[:MOST_COMPANIES])
 
     def _chosen(self, some: list[Story]) -> list[Story]:
@@ -258,6 +268,8 @@ class _Run:
     @staticmethod
     def _is_sure(one: Story) -> bool:
         """An official register or the company itself says so, or two websites that have nothing to do with each other."""
+        if one.kind in _WEAKER:
+            return False
         return one.firm or one.witnesses > 0 or registrable(one.page.url) == registrable(one.website)
 
     # The seller.
