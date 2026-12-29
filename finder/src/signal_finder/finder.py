@@ -132,6 +132,7 @@ class Answer:
     trouble: str = (
         ""  # there is nothing, and the model or the search was out of order: ask again, and do not keep this answer
     )
+    late: bool = False  # its own news did not come in time: keep this answer for a short while only
 
     def __bool__(self) -> bool:
         return self.found
@@ -191,6 +192,7 @@ class _Run:
         self.known = question.Known(self.its.name)
         self.unit = self.known  # whether it is only a part of a group: that is asked where it has open jobs
         self.ends = LAST_SECONDS
+        self.late = False
         self.looked: dict[str, None] = {}
         self.newest: date | None = None  # its own newest news, also when it is older than these days
         self.enough: Future[bool] = Future()  # does its own website list so much that is new?
@@ -217,7 +219,7 @@ class _Run:
         self._until(fronting, SLOWEST_FRONT, None)
         if not fronting.done():
             self.ends = SLOWEST_FRONT
-        mine = self._until(news, self.ends, [])
+        mine = self._its_own(news, self.ends, [])
         theirs = [one for some in others for one in self._until(some, self.ends, [])]
         try:
             events = self._events(self._chosen(mine, theirs))
@@ -436,6 +438,7 @@ class _Run:
             model_usd=round(self.model.usd, 6),
             seconds=round(time.monotonic() - self.began, 2),
             trouble=trouble,
+            late=self.late,
         )
 
     # Its own website.
@@ -457,7 +460,7 @@ class _Run:
         feeds, places = own.feeds(page, its.homes), own.news_pages(page, its.sheet, its.homes)
         self._is_enough(found, last=not feeds and not places)
         for url, future in [(url, self._start(self._get, url)) for url in [*feeds, *places]]:
-            there = self._until(future, self.soon - 1.5, Page(url))
+            there = self._its_own(future, self.soon - 1.5, Page(url))
             some = self._entries(there)
             if some:
                 self.looked["its news page"] = None
@@ -469,7 +472,7 @@ class _Run:
         if not feeds and (len(bare_new) > 1 or not found):  # a feed says more than headlines, and in one page
             usual = [own.usual_feed(page)] if not found else []
             for url in list(dict.fromkeys(one for one in [*more, *usual] if one))[:2]:
-                some = self._entries(self._until(self._start(self._get, url), self.soon - 1.5, Page(url)))
+                some = self._entries(self._its_own(self._start(self._get, url), self.soon - 1.5, Page(url)))
                 if some:
                     self.looked["its news page"] = None
                 found += some
@@ -514,7 +517,7 @@ class _Run:
         maps = [one for one in named if registrable(one) in self.its.homes][:2] or [urljoin(front, "/sitemap.xml")]
         listed: list[tuple[str, date | None]] = []
         for future in [self._start(self._get, one) for one in maps]:
-            listed += own.of_map(self._until(future, self.soon - 2.5, Page("")).text)
+            listed += own.of_map(self._its_own(future, self.soon - 2.5, Page("")).text)
         below = [
             link
             for link, day in listed
@@ -522,10 +525,10 @@ class _Run:
         ]
         below.sort(key=lambda link: own.TELLS.search(link) is None)
         for future in [self._start(self._get, one) for one in below[:2] if one.endswith(".xml")]:
-            listed += own.of_map(self._until(future, self.soon - 2.5, Page("")).text)
+            listed += own.of_map(self._its_own(future, self.soon - 2.5, Page("")).text)
         self.looked["its site map"] = None
         opening = [self._start(self._article, link, OWN) for link in own.changed(listed, self.since, self.its.homes)]
-        return [one for future in opening if (one := self._until(future, self.soon - 0.5, None))]
+        return [one for future in opening if (one := self._its_own(future, self.soon - 0.5, None))]
 
     def _article(self, url: str, where: str) -> Passage | None:
         page = self._get(url)
@@ -541,7 +544,7 @@ class _Run:
         opening = {one.url: self._start(self._article, one.url, OWN) for one in short}
         read_on = []
         for one in new:
-            whole = self._until(opening[one.url], self.soon, None) if one.url in opening else None
+            whole = self._its_own(opening[one.url], self.soon, None) if one.url in opening else None
             if whole and self.since <= whole.day <= self.until:
                 read_on.append(
                     replace(
@@ -770,6 +773,12 @@ class _Run:
     def _until(self, future: Future[T], second: float, instead: T) -> T:
         """What came until that second of the question."""
         return self._wait(future, self.began + second - time.monotonic(), instead)
+
+    def _its_own(self, future: Future[T], second: float, instead: T) -> T:
+        """The same for its own news, which an answer that says "nothing" speaks of."""
+        came = self._until(future, second, instead)
+        self.late = self.late or not future.done()
+        return came
 
     def _wait(self, future: Future[T], seconds: float, instead: T) -> T:
         """What came in time. A page that breaks the reader costs a passage, never the answer."""

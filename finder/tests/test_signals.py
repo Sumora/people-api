@@ -745,6 +745,7 @@ def test_the_shape_of_the_contract(pages, asked):
         "model_usd",
         "seconds",
         "trouble",
+        "late",
     ]
     assert list(shape["signals"][0]) == ["kind", "what", "why", "date", "source", "title", "sure"]
     assert shape["days"] == 7 and shape["found"] is True and shape["why"] == shape["trouble"] == ""
@@ -1098,6 +1099,15 @@ def test_one_slow_page_does_not_lose_the_others(pages, asked, monkeypatch):
     pages["https://paper.example/plant"] = article("Acme opens a second plant in Leeds", ago(2), PLANT)
     answer = finder().find("acme.com")
     assert [one.source for one in answer.signals] == ["https://paper.example/plant"] and answer.seconds < 3.5
+
+
+def test_it_says_when_its_own_news_did_not_come_in_time(pages, asked, monkeypatch):
+    monkeypatch.setattr(f, "READ_SECONDS", 0.9)
+    pages["https://acme.com/news"] = news(ago(30))
+    assert not finder().find("acme.com") and not finder().find("acme.com").late
+    pages["https://acme.com/news"] = lambda: time.sleep(4) or news(ago(3))
+    answer = finder().find("acme.com")
+    assert not answer.found and answer.late and not answer.trouble
 
 
 def test_makers_who_show_something_on_hacker_news(pages, asked):

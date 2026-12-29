@@ -315,11 +315,12 @@ async function readCopy(env: Env, q: Question): Promise<unknown> {
 
 async function keepCopy(env: Env, q: Question, said: unknown): Promise<void> {
   const long = q.kind.found(said) || q.kind.why(said) === "left_out";
+  const { keepFound, keepNothing } = q.kind;
   await env.DB.prepare(
     `INSERT INTO answers (website, kind, about, body, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)
      ON CONFLICT (website, kind, about) DO UPDATE SET body = excluded.body, expires_at = excluded.expires_at`,
   )
-    .bind(q.website, q.kind.name, about(q), JSON.stringify(said), Date.now() + (long ? q.kind.keepFound : q.kind.keepNothing))
+    .bind(q.website, q.kind.name, about(q), JSON.stringify(said), Date.now() + (long ? keepFound : typeof keepNothing === "function" ? keepNothing(said) : keepNothing))
     .run();
 }
 

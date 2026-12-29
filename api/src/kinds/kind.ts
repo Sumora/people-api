@@ -27,7 +27,7 @@ export interface Kind<A> {
   most?: number;
   /** How long a copy is kept, in milliseconds. */
   keepFound: number;
-  keepNothing: number;
+  keepNothing: number | ((a: A) => number);
   fields(input: Raw): Fields;
   /** Where one call of the finder is not enough. `fresh`: the caller wants no copy. */
   ask?(env: Env, kind: Kind<A>, ask: FinderAsk, fresh: boolean): Promise<FinderResult<A>>;

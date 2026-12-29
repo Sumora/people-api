@@ -22,6 +22,8 @@ export interface Signals {
   signals: Signal[];
   looked_at: string[];
   why: string | null;
+  /** Its own news did not come in time. */
+  late?: true;
 }
 
 export function daysOf(v: unknown, days = DAYS): number {
@@ -49,7 +51,8 @@ export const signals: Kind<Signals> = {
   price: "PRICE_SIGNALS_MICRO",
   worstMicro: 20_000,
   keepFound: DAY / 2,
-  keepNothing: DAY / 2,
+  // Whoever asks again after a slow moment is answered anew.
+  keepNothing: (a) => (a.late ? DAY / 96 : DAY / 2),
 
   fields: (input) => ({ days: daysOf(input.days) }),
 
@@ -57,7 +60,7 @@ export const signals: Kind<Signals> = {
     if (typeof b.found !== "boolean") return null;
     const kept = list(b.signals).map(signalOf).filter((s) => s !== null).slice(0, MOST_SIGNALS);
     const lookedAt = list(b.looked_at).map((l) => prose(l, 100)).filter((l) => l !== null).slice(0, 10);
-    return { signals: kept, looked_at: lookedAt, why: prose(b.why, 500) ?? (kept.length ? null : "Nothing with a date and a proof was found in these days.") };
+    return { signals: kept, looked_at: lookedAt, why: prose(b.why, 500) ?? (kept.length ? null : "Nothing with a date and a proof was found in these days."), ...(b.late === true && { late: true as const }) };
   },
 
   found: (a) => a.signals.length > 0,
@@ -66,7 +69,7 @@ export const signals: Kind<Signals> = {
   async withoutLeftOut(blocks, a) {
     const kept: Signal[] = [];
     for (const s of a.signals) if (!(await mentionedIn(blocks, [s.what, s.why, s.title, s.source]))) kept.push(s);
-    return { signals: kept, looked_at: a.looked_at, why: a.signals.length && !kept.length ? "left_out" : await unlessMentioned(blocks, a.why) };
+    return { signals: kept, looked_at: a.looked_at, why: a.signals.length && !kept.length ? "left_out" : await unlessMentioned(blocks, a.why), ...(a.late && { late: a.late }) };
   },
 
   say: (a, fields) => ({ signals: a.signals, days: fields.days, looked_at: a.looked_at }),

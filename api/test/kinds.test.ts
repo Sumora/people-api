@@ -86,6 +86,16 @@ describe("/v1/signals", () => {
     await booksAreRight();
   });
 
+  it("keeps a nothing for a quarter of an hour only, when its own news came too late", async () => {
+    const { key } = await join();
+    const kept = async (website: string) => (await env.DB.prepare("SELECT (expires_at - ?2) / 60000.0 AS n FROM answers WHERE website = ?1").bind(website, Date.now()).first<{ n: number }>())!.n;
+    for (const [website, said, minutes] of [["a.com", { ...NO_NEWS, late: true }, 15], ["b.com", NO_NEWS, 720], ["c.com", { ...NEWS, late: true }, 720]] as const) {
+      fakes.finder = () => said;
+      expect((await askFor("signals", key, website)).body).not.toHaveProperty("late");
+      expect(Math.round(await kept(website))).toBe(minutes);
+    }
+  });
+
   it("looks back 1 to 30 days", async () => {
     const { key } = await join();
     for (const days of ["0", "31", "-1", "7.5", "seven", "1e1", " 7"]) expect(await askFor("signals", key, `acme.com&days=${encodeURIComponent(days)}`), days).toMatchObject({ status: 400, body: { error: "bad_request" } });
