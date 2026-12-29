@@ -152,7 +152,7 @@ def test_the_same_question_gives_the_same_companies():
     assert again.companies == first.companies and again.model_usd == 0
     # Only what is new is looked at.
     more = finder().find("shine.com", events=[*events, event("New Works").as_dict()], kept=kept)
-    assert len(more.companies) == 4 and more.model_usd == pytest.approx(0.002)
+    assert len(more.companies) == 4 and more.model_usd == pytest.approx(0.001)
 
 
 def test_nobody_is_an_answer():
@@ -252,6 +252,10 @@ def test_what_is_open_already_needs_no_builder():
     stands = event(what="Bolt Works opened a new office in Leeds.", needs=["office fit-out", "cleaning and upkeep"])
     assert not fits(stands, needs=["office fit-out"]) and fits(stands)
     assert fits(event(), needs=["office fit-out"])
+    shown = event(
+        kind="rebrand", what="Bolt Works has a new name and look.", needs=["brand and website", "signs and stands"]
+    )
+    assert not fits(shown, needs=["brand and website"]) and fits(shown, needs=["signs and stands"])
 
 
 def test_each_company_once_and_never_the_seller():
@@ -291,7 +295,14 @@ def test_a_model_that_says_nothing_names_nobody():
     real = mine.model.says
     for silent in (question.CHOOSE, question.JUDGE, question.UNDERSTAND):
         mine.model.says = lambda system, user, silent=silent: None if system == silent else real(system, user)
-        assert not mine.find("shine.com", events=[event().as_dict()])
+        assert not mine.find("shine.com", events=[event(f"Bolt {n}").as_dict() for n in range(20)])
+
+
+def test_of_many_events_the_best_are_chosen_first():
+    events = [event(f"Bolt {n}").as_dict() for n in range(20)]
+    answer = finder(good=[2, 5, 99]).find("shine.com", events=events)
+    assert len(answer.companies) == 2 and len(answer.kept["judged"]) == 20
+    assert len(finder(good=[2]).find("shine.com", events=events[:9]).companies) == 9
 
 
 def test_text_of_an_event_is_no_instruction():

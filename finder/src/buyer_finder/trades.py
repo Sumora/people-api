@@ -156,7 +156,7 @@ def usual(kind: str, stage: str, industry: str, post: str = "") -> set[str]:
     elif kind in ("customer", "partnership"):
         found |= {"insurance", "workers", "machines", "parts and materials", "tech staff", "compliance", "shipping"}
     elif kind == "rebrand":
-        found |= {"signs and stands", "brand and website", "patents", "press", "marketing"}
+        found |= {"signs and stands", "patents", "press", "marketing"}
     elif kind == "launch":
         found |= {"press", "marketing", "translation", "customer service"}
     elif kind == "hiring":

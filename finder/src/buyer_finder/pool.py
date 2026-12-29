@@ -49,6 +49,8 @@ def _points(selling: Selling, one: Event, since: date) -> float:
     usual, points = one.usual, 0.0
     for at, need in enumerate(selling.needs):
         main = at == 0
+        if need == "brand and website" and one.kind == "rebrand":
+            continue  # somebody has made the new look
         if need in _BEFORE and _STANDS.search(one.what) and not _TO_COME.search(f"{one.what} {one.plans}"):
             continue
         if need in one.needs:
@@ -75,7 +77,7 @@ _BEFORE = ("office fit-out", "office move", "construction", "machines")
 _STANDS = re.compile(
     r"\b(?:opened|opens|inaugurat\w+|launched|unveiled|completed|moved|relocated|started operat\w+)\b", re.I
 )
-_TO_COME = re.compile(r"\b(?:will|to (?:open|build|move|expand|equip|install)|plans?|leas\w+|signed|broke ground|under construction|next year|2027|second phase)\b", re.I)  # fmt: skip
+_TO_COME = re.compile(r"\b(?:will|to (?:open|build|move|equip|install)|plans?|leas\w+|signed|broke ground|under construction|next year|2027|second phase)\b", re.I)  # fmt: skip
 
 
 def _is_post(post: str, posts: Sequence[str]) -> bool:

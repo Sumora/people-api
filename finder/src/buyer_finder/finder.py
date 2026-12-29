@@ -46,7 +46,7 @@ __all__ = ["Answer", "Company", "Finder", "NotAWebsite", "Seller"]
 
 USUAL_DAYS, MOST_DAYS, MOST_COMPANIES = 14, 30, 10
 FRONT_SECONDS, INNER_SECONDS = 8.0, 2.5  # for the front page of the seller, then for its other pages
-JUDGED_AT_ONCE = 5
+JUDGED_AT_ONCE, MOST_JUDGED = 5, 15
 FEW = 3  # with fewer than that a narrow trade gets searches of its own
 OWN_SEARCHES, OWN_CHECKS, OWN_SECONDS = 2, 3, 14.0
 
@@ -277,8 +277,11 @@ class _Run:
         """Those that the model would call about. What was judged in an earlier question is not judged again."""
         assert self.selling
         new = [one for one in events if one.id not in self.judged]
-        good = question.choose(self.model, self.selling, new) if new else []
-        if good is None and (good := question.choose(self.model, self.selling, new)) is None:
+        # A few are all looked at closely. Only of many the best are chosen first.
+        good: list[Event] | None = new
+        if len(new) > MOST_JUDGED:
+            good = question.choose(self.model, self.selling, new) or question.choose(self.model, self.selling, new)
+        if good is None:
             return []
         # Judged in small parts beside each other: that is faster, and the model looks closer.
         parts = [good[at : at + JUDGED_AT_ONCE] for at in range(0, len(good), JUDGED_AT_ONCE)]

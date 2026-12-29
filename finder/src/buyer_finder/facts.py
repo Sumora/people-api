@@ -112,6 +112,10 @@ _BAD = re.compile(
     r"bankrupt\w*|insolven\w*|receivership|liquidat\w*|shut(?:s|ting)? down|killed|obituar\w*|passed away|recalls?|evict\w*|foreclos\w*|fined|penalt(?:y|ies))\b",
     re.I,
 )
+#: The small words of other languages. A sentence with three of them is not in English.
+_FOREIGN = re.compile(
+    r"\b(?:och|med|på|av|för|und|der|die|das|mit|für|eine[nr]?|den|dem|la|el|los|las|una?|le|les|des|du|et|pour|dans|een|het|van|voor|di|il|gli|con|em|uma|um|dos?|das?|para|na|dla|oraz|i|w|z|de|en|y)\b"
+)
 _OTHER_LETTERS = re.compile(r"[\u0370-\u1cff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
 
 
@@ -233,6 +237,8 @@ def check(
     elif its["site"] == "other":
         facts.no = f"{website} is not its website"
     elif not fits(story.company, its["what"], f"{text} {about} {story.what}", people):
-        # The sentence of the headline has been checked already.
+        # The sentence of the headline has been checked already, but it has to be one that everybody can read.
         its["what"] = story.what
+        if len(_FOREIGN.findall(story.what)) > 2:
+            facts.no = "its sentence does not hold"
     return facts
