@@ -3,7 +3,7 @@ import { randomCode, randomText, salted, sameHash, sha256 } from "./crypto";
 import { addressOf, isThrowaway, ownDomain, sendMail } from "./email";
 import { ApiError, bad, closed, cookieOf, fromOurPage, slowDown } from "./http";
 import { KINDS, priceOf } from "./kinds";
-import { countOf, giveBack, networkBucket, networkWants, take, takeAll, type Taken } from "./limits";
+import { countOf, giveBack, networkBucket, networkWants, take, takeAll, whoIs, type Taken } from "./limits";
 
 const local = (c: Ctx) => c.url.hostname === "localhost" || c.url.hostname === "127.0.0.1";
 
@@ -252,17 +252,19 @@ export interface Caller {
   /** What the 30-a-minute limit counts: the key, or the account for our own page. */
   bucket: string;
   bySession: boolean;
+  /** Already counted for that limit, when it was looked up for a question. */
+  asked?: Taken;
 }
 
-export async function callerByKey(c: Ctx): Promise<Caller | null> {
+export async function callerByKey(c: Ctx, asks = false): Promise<Caller | null> {
   const auth = c.req.headers.get("authorization");
   const given = auth !== null ? auth.replace(/^Bearer\s+/i, "").trim() : c.req.headers.get("x-api-key")?.trim();
   if (given === undefined) return null;
   const row = /^ppl_live_[A-Za-z0-9]{40}$/.test(given)
-    ? await c.env.DB.prepare("SELECT id, account_id FROM api_keys WHERE hash = ?1").bind(await sha256(given)).first<{ id: string; account_id: string }>()
+    ? await whoIs(c.env, "SELECT id, account_id FROM api_keys WHERE hash = ?1", [await sha256(given)], asks)
     : null;
   if (!row) throw new ApiError(401, "bad_key", "This key does not exist or was deleted.");
-  return { accountId: row.account_id, bucket: row.id, bySession: false };
+  return { accountId: row.account_id, bucket: row.id, bySession: false, asked: row.asked };
 }
 
 const COOKIE = "__Host-s";
@@ -283,9 +285,9 @@ export async function callerBySession(c: Ctx): Promise<Caller | null> {
  * A key, or somebody signed in on our page. With only a cookie, everything but plain reading has to
  * come from our own page, so that no other website can act for its visitors.
  */
-export async function caller(c: Ctx, o: { cookieReads?: boolean; sessionOnly?: boolean } = {}): Promise<Caller> {
+export async function caller(c: Ctx, o: { cookieReads?: boolean; sessionOnly?: boolean; asks?: boolean } = {}): Promise<Caller> {
   if (!o.sessionOnly) {
-    const byKey = await callerByKey(c);
+    const byKey = await callerByKey(c, o.asks);
     if (byKey) return byKey;
   }
   const bySession = await callerBySession(c);

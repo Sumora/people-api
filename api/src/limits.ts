@@ -70,9 +70,33 @@ export async function networkWants(c: Ctx, use: string, most: number, mostWide: 
   return wants;
 }
 
+/**
+ * Looks up whose key or token this is. `asks`: it is for a question, so that is counted in the same
+ * journey to the database. A key that does not exist finds no line, and so counts nothing.
+ */
+export async function whoIs(env: Env, sql: string, values: (string | number)[], asks: boolean): Promise<{ id: string; account_id: string; asked?: Taken } | null> {
+  const find = env.DB.prepare(sql).bind(...values);
+  if (!asks) return find.first();
+  const n = values.length;
+  const now = Date.now();
+  const period = Math.floor(now / MINUTE);
+  const end = (period + 1) * MINUTE;
+  const [who, count] = await env.DB.batch<any>([
+    find,
+    env.DB.prepare(
+      `INSERT INTO counters (bucket, period, n, expires_at) SELECT 'ask:' || w.id, ?${n + 1}, 1, ?${n + 2} FROM (${sql}) w WHERE true
+       ON CONFLICT (bucket, period) DO UPDATE SET n = n + 1 WHERE n < ?${n + 3} RETURNING n`,
+    ).bind(...values, period, end, RULES.asksPerMinute),
+  ]);
+  const row = who!.results[0];
+  if (!row) return null;
+  const line = count!.results[0];
+  return { ...row, asked: { ok: line !== undefined, n: line?.n ?? RULES.asksPerMinute, resetIn: Math.ceil((end - now) / 1000), bucket: `ask:${row.id}`, period } };
+}
+
 /** 30 questions a minute for each key. Puts the RateLimit headers on the answer. */
-export async function limitAsks(c: Ctx, bucket: string): Promise<void> {
-  const t = await take(c.env, `ask:${bucket}`, MINUTE, RULES.asksPerMinute);
+export async function limitAsks(c: Ctx, by: { bucket: string; asked?: Taken }): Promise<void> {
+  const t = by.asked ?? (await take(c.env, `ask:${by.bucket}`, MINUTE, RULES.asksPerMinute));
   c.headers.set("ratelimit-limit", String(RULES.asksPerMinute));
   c.headers.set("ratelimit-remaining", String(t.ok ? RULES.asksPerMinute - t.n : 0));
   c.headers.set("ratelimit-reset", String(t.resetIn));

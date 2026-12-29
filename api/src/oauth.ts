@@ -3,7 +3,7 @@ import { findClient, isListed, mayGoTo, refuse, shown, type Client, type Shown }
 import { randomText, s256, salted, sameHash, seal, sha256, unseal } from "./crypto";
 import { DAY, MINUTE, RULES, secret, type Ctx, type Env } from "./env";
 import { ApiError, bad, readObject, readText, slowDown } from "./http";
-import { take } from "./limits";
+import { take, whoIs } from "./limits";
 import * as pages from "./pages/authorize";
 import { PRODUCT } from "./words";
 
@@ -290,12 +290,11 @@ export async function revoke(c: Ctx): Promise<Response> {
 // ── Using a token, and the list on /app ──────────────────────────────────────────────────────────
 
 /** Null when it is not one of ours for this address, or when its time is over. Each app counts for the limits like a key. */
-export async function callerByToken(c: Ctx, given: string): Promise<Caller | null> {
+export async function callerByToken(c: Ctx, given: string, asks = false): Promise<Caller | null> {
   if (!/^ppl_at_[A-Za-z0-9]{43}$/.test(given)) return null;
-  const row = await c.env.DB.prepare("SELECT a.id, a.account_id FROM app_tokens t JOIN apps a ON a.id = t.app_id WHERE t.hash = ?1 AND t.expires_at > ?2 AND a.resource = ?3")
-    .bind(await sha256(given), Date.now(), resourceOf(c))
-    .first<{ id: string; account_id: string }>();
-  return row ? { accountId: row.account_id, bucket: row.id, bySession: false } : null;
+  const sql = "SELECT a.id, a.account_id FROM app_tokens t JOIN apps a ON a.id = t.app_id WHERE t.hash = ?1 AND t.expires_at > ?2 AND a.resource = ?3";
+  const row = await whoIs(c.env, sql, [await sha256(given), Date.now(), resourceOf(c)], asks);
+  return row ? { accountId: row.account_id, bucket: row.id, bySession: false, asked: row.asked } : null;
 }
 
 export async function listApps(env: Env, accountId: string) {

@@ -53,10 +53,10 @@ type Id = string | number | null;
 const NEEDS_SIGN_IN = ["initialize", "server/discover", "tools/call"];
 
 /** A token of an app that somebody signed in to, or a key. Null when nothing was sent; "dead" when it is no good. */
-async function callerOf(c: Ctx): Promise<Caller | "dead" | null> {
+async function callerOf(c: Ctx, asks: boolean): Promise<Caller | "dead" | null> {
   const token = c.req.headers.get("authorization")?.match(/^Bearer\s+(ppl_at_\S+)\s*$/i)?.[1];
-  if (token) return (await callerByToken(c, token)) ?? "dead";
-  return callerByKey(c).catch((e) => {
+  if (token) return (await callerByToken(c, token, asks)) ?? "dead";
+  return callerByKey(c, asks).catch((e) => {
     if (e instanceof ApiError && e.status === 401) return "dead";
     throw e;
   });
@@ -93,7 +93,8 @@ export async function mcp(c: Ctx): Promise<Response> {
       h("mcp-protocol-version") !== version ? "MCP-Protocol-Version" : h("mcp-method") !== method ? "Mcp-Method" : method === "tools/call" && h("mcp-name") !== params.name ? "Mcp-Name" : null;
     if (wrong) return fail(400, id, -32020, `The header ${wrong} is missing or does not match the body.`);
   }
-  const who = await callerOf(c);
+  const kind = method === "tools/call" ? NAMES.find((k) => WORDS[k].tool === params.name) : undefined;
+  const who = await callerOf(c, kind !== undefined && c.env.API_ON !== "off");
   if (who === "dead" || (!who && NEEDS_SIGN_IN.includes(method))) {
     c.headers.set("www-authenticate", signInHeader(c, who === "dead"));
     const what = who === "dead" ? "This key or sign-in does not work any more." : "Sign in first.";
@@ -114,7 +115,6 @@ export async function mcp(c: Ctx): Promise<Response> {
     case "tools/list":
       return ok({ tools: toolsOf(c.env), ...forAll });
     case "tools/call": {
-      const kind = NAMES.find((k) => WORDS[k].tool === params.name);
       if (!kind) return fail(isNew ? 400 : 200, id, -32602, `The tools here are: ${NAMES.map((k) => WORDS[k].tool).join(", ")}.`);
       return ok(await call(c, who!, kind, (params.arguments ?? {}) as Record<string, unknown>));
     }
@@ -127,7 +127,7 @@ export async function mcp(c: Ctx): Promise<Response> {
 async function call(c: Ctx, who: Caller, kind: KindName, input: Record<string, unknown>): Promise<Record<string, unknown>> {
   try {
     if (c.env.API_ON === "off") throw closed();
-    await limitAsks(c, who.bucket);
+    await limitAsks(c, who);
     const answer = await ask(c, who.accountId, questionOf(c.env, kind, input, c.req.headers));
     return { content: [{ type: "text", text: JSON.stringify(answer, null, 2) }], structuredContent: answer };
   } catch (e) {

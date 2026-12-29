@@ -31,8 +31,8 @@ const text = (body: string, type: string) => new Response(body, { headers: { "co
 
 const question = (kind: KindName) => async (c: Ctx): Promise<Response> => {
   // Plain reading with a cookie would cost the visitor money, so here a cookie needs our own page.
-  const by = await accounts.caller(c);
-  await limitAsks(c, by.bucket);
+  const by = await accounts.caller(c, { asks: true });
+  await limitAsks(c, by);
   const input = c.req.method === "GET" ? Object.fromEntries(c.url.searchParams) : { ...Object.fromEntries(c.url.searchParams), ...(await readObject(c.req)) };
   const q = questionOf(c.env, kind, input, c.req.headers);
   return json(200, await ask(c, by.accountId, q, c.req.headers.get("idempotency-key")?.trim()));
