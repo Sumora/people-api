@@ -3,7 +3,7 @@ import { sha256 } from "./crypto";
 import { askFinder, type Bill } from "./finder";
 import { ApiError, bad } from "./http";
 import { KINDS, priceOf, type AnyKind, type Fields, type KindName } from "./kinds";
-import { blocksFor } from "./leftout";
+import { blocksFor, blocksSql, type Blocks } from "./leftout";
 import { giveBack, take } from "./limits";
 import { reserve, settle, settlePot, settlePurse, takeFromPot, takeFromPurse } from "./money";
 import { shopIsOpen } from "./shop";
@@ -104,6 +104,9 @@ async function run(c: Ctx, accountId: string, q: Question): Promise<Done> {
   const start = Date.now();
   const price = priceOf(env, q.kind);
   const low = q.search ? whole(env.OWN_KEY_PRICE_MICRO, "OWN_KEY_PRICE_MICRO") : price;
+  // Looked up while the price is taken, so that the caller waits for one journey to the database and not for two.
+  const early = lookUp(env, accountId, q);
+  early.catch(() => {}); // when no price can be taken, nobody asks what it found
   // Where each thing in an answer has its price, enough for the most of them is held, or what is left, if that is enough for one.
   const held = await reserve(env, accountId, c.id, price * (q.kind.most ?? 1), Math.min(price, low));
 
@@ -112,7 +115,7 @@ async function run(c: Ctx, accountId: string, q: Question): Promise<Done> {
   let got: Got;
   let left = 0;
   try {
-    got = await answerFor(c, accountId, q);
+    got = await answerFor(c, accountId, q, early);
     const found = q.kind.found(got.said);
     // The low price is for searches that the caller paid. A key that was never used, or is none, makes nothing cheaper.
     charge = found ? Math.min(held, (got.searches > 0 ? low : price) * (q.kind.count?.(got.said) ?? 1)) : 0;
@@ -129,15 +132,12 @@ interface Got {
   searches: number;
 }
 
-async function answerFor(c: Ctx, accountId: string, q: Question): Promise<Got> {
+async function answerFor(c: Ctx, accountId: string, q: Question, early = lookUp(c.env, accountId, q)): Promise<Got> {
   const { env } = c;
-  // A caller with an own search key pays less, so they get no copy that somebody else paid for.
-  if (!q.search && !q.fresh) {
-    const kept = await readCopy(env, q);
-    if (kept) return { said: await withoutLeftOut(env, q, kept), cached: true, searches: 0 };
-  }
+  const { kept, blocks, purse } = await early;
+  if (kept) return { said: await withoutLeftOut(env, q, kept, blocks), cached: true, searches: 0 };
 
-  const payer = await whoPays(env, accountId, q);
+  const payer = await whoPays(env, accountId, q, purse);
   const asking: NonNullable<AnyKind["ask"]> = q.kind.ask ?? askFinder;
   const result = await asking(env, q.kind, { website: q.website, ...q.fields, ...(q.search && { search: q.search }), pool: payer.searches, ...(payer.bought && !q.search && { paid: true }) }, q.fresh);
   // Looked up after the finder: somebody may have asked to be left out while it was reading.
@@ -185,7 +185,7 @@ interface Payer {
 const isMiss = (cost: number | null, found: boolean): boolean => cost !== 0 && !found;
 
 /** This account's purchases, or the pool that all share, or the pot for our model alone. Never nobody. */
-async function whoPays(env: Env, accountId: string, q: Question): Promise<Payer> {
+async function whoPays(env: Env, accountId: string, q: Question, purse: number): Promise<Payer> {
   if (accountId === GUEST) {
     const guests = await fromPool(env, GUEST, q.kind.worstMicro, usdToMicro(env.TRY_USD_PER_DAY, "TRY_USD_PER_DAY"), Number.MAX_SAFE_INTEGER);
     if (!guests) throw poolEmpty(env, false);
@@ -193,7 +193,7 @@ async function whoPays(env: Env, accountId: string, q: Question): Promise<Payer>
   }
   // With a search key of their own only our model is left to pay.
   const worst = q.search ? modelWorst(q.kind) : q.kind.worstMicro;
-  if (await takeFromPurse(env, accountId, worst)) {
+  if (purse >= worst && (await takeFromPurse(env, accountId, worst))) {
     return {
       searches: !q.search,
       bought: true,
@@ -297,8 +297,9 @@ function missesUsedUp(env: Env, most: number, ownKeyWorks: boolean): ApiError {
 
 // ── Kept copies ──────────────────────────────────────────────────────────────────────────────────
 
-async function withoutLeftOut(env: Env, q: Question, said: unknown): Promise<unknown> {
-  const all = await Promise.all([...new Set([q.website, ...(q.kind.speaksOf?.(said) ?? [])])].map((website) => blocksFor(env, website)));
+async function withoutLeftOut(env: Env, q: Question, said: unknown, known?: Blocks): Promise<unknown> {
+  const sites = [...new Set([q.website, ...(q.kind.speaksOf?.(said) ?? [])])];
+  const all = await Promise.all(sites.map((website) => (known?.website === website ? known : blocksFor(env, website))));
   for (const blocks of all) if (blocks.hashes.size) said = await q.kind.withoutLeftOut(blocks, said);
   return said;
 }
@@ -306,11 +307,29 @@ async function withoutLeftOut(env: Env, q: Question, said: unknown): Promise<unk
 /** What else was asked, so that "Acme" and "ACME" share a copy, and 7 days and 30 days do not. */
 const about = (q: Question): string => JSON.stringify(Object.entries(q.fields)).normalize("NFKC").toLowerCase();
 
-async function readCopy(env: Env, q: Question): Promise<unknown> {
-  const row = await env.DB.prepare("SELECT body FROM answers WHERE website = ?1 AND kind = ?2 AND about = ?3 AND expires_at > ?4")
-    .bind(q.website, q.kind.name, about(q), Date.now())
-    .first<{ body: string }>();
-  return row ? JSON.parse(row.body) : null;
+interface Early {
+  /** An answer that is still fresh, or null. */
+  kept: unknown;
+  /** Who is left out at this website, seen at the same moment as the copy. */
+  blocks?: Blocks;
+  /** What this account's purchases may still cost. Only `takeFromPurse` takes from it; this saves asking an empty one. */
+  purse: number;
+}
+
+/** Everything that can be read before anything is decided, in one journey to the database. */
+async function lookUp(env: Env, accountId: string, q: Question): Promise<Early> {
+  const sql = [env.DB.prepare("SELECT search_micro FROM accounts WHERE id = ?1").bind(accountId)];
+  // A caller with an own search key pays less, so they get no copy that somebody else paid for.
+  const left = !q.search && !q.fresh ? await blocksSql(env, q.website) : null;
+  if (left) {
+    sql.push(
+      env.DB.prepare("SELECT body FROM answers WHERE website = ?1 AND kind = ?2 AND about = ?3 AND expires_at > ?4").bind(q.website, q.kind.name, about(q), Date.now()),
+      left.sql,
+    );
+  }
+  const [account, copy, names] = await env.DB.batch<Record<string, unknown>>(sql);
+  const body = copy?.results[0]?.body as string | undefined;
+  return { kept: body ? JSON.parse(body) : null, blocks: left?.read(names!.results), purse: (account!.results[0]?.search_micro as number | undefined) ?? 0 };
 }
 
 async function keepCopy(env: Env, q: Question, said: unknown): Promise<void> {

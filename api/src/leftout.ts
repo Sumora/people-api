@@ -47,10 +47,18 @@ export interface Blocks {
   hashes: ReadonlySet<string>;
 }
 
-export async function blocksFor(env: Env, website: string): Promise<Blocks> {
+/** The statement that looks them up, for a batch, and what makes `Blocks` of its lines. */
+export async function blocksSql(env: Env, website: string): Promise<{ sql: D1PreparedStatement; read: (lines: unknown[]) => Blocks }> {
   const salt = secret(env, "HASH_SALT");
-  const { results } = await env.DB.prepare("SELECT name_hash FROM left_out WHERE site_hash = ?1").bind(await siteHash(salt, website)).all<{ name_hash: string }>();
-  return { website, salt, hashes: new Set(results.map((r) => r.name_hash)) };
+  return {
+    sql: env.DB.prepare("SELECT name_hash FROM left_out WHERE site_hash = ?1").bind(await siteHash(salt, website)),
+    read: (lines) => ({ website, salt, hashes: new Set((lines as { name_hash: string }[]).map((r) => r.name_hash)) }),
+  };
+}
+
+export async function blocksFor(env: Env, website: string): Promise<Blocks> {
+  const { sql, read } = await blocksSql(env, website);
+  return read((await sql.all()).results);
 }
 
 async function hit(b: Blocks, keys: Iterable<string>): Promise<boolean> {

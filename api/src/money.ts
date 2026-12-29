@@ -56,13 +56,9 @@ export async function settle(env: Env, accountId: string, id: string, micro: num
       ).bind(id, accountId, log.kind, log.website, log.found ? 1 : 0, micro, Date.now()),
     );
   }
-  await env.DB.batch(sql);
-  return balance(env, accountId);
-}
-
-export async function balance(env: Env, accountId: string): Promise<number> {
-  const row = await env.DB.prepare("SELECT balance_micro FROM accounts WHERE id = ?1").bind(accountId).first<{ balance_micro: number }>();
-  return row?.balance_micro ?? 0;
+  sql.push(env.DB.prepare("SELECT balance_micro FROM accounts WHERE id = ?1").bind(accountId));
+  const left = (await env.DB.batch<{ balance_micro: number }>(sql)).at(-1)!.results[0];
+  return left?.balance_micro ?? 0;
 }
 
 /** For the cron: a question that never came to an end gives its money back. */
