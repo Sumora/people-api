@@ -1,8 +1,9 @@
-"""The three questions over HTTP, for the hosted API in ../../../api and for your own.
+"""The four questions over HTTP, for the hosted API in ../../../api and for your own.
 
     POST /find      {"website": "acme.com", "company": "", "country": ""}      who runs it (people_finder)
     POST /company   {"website": "acme.com", "country": ""}                     what kind of company it is (company_finder)
     POST /signals   {"website": "acme.com", "days": 7}                         what happened there lately (signal_finder)
+    POST /buyers    {"website": "acme.com", "days": 14}                        who has a fresh reason to buy from it (buyer_finder)
     GET  /healthz
 
 Each also takes "search": {"provider": "linkup", "key": "..."}, a key of the caller's own, and "pool", which says whether the server's own search key
@@ -33,6 +34,7 @@ ASKED: dict[str, dict[str, tuple[type, Any]]] = {
     "/find": {"company": (str, ""), "country": (str, "")},
     "/company": {"country": (str, "")},
     "/signals": {"days": (int, 7)},
+    "/buyers": {"days": (int, 14)},
 }
 
 

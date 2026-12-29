@@ -1,6 +1,6 @@
 """people-finder acme.com            who runs it, for people
 people-finder --json acme.com     for programs
-people-finder --serve 8080        this and the other two questions over HTTP (server.py)"""
+people-finder --serve 8080        this and the other three questions over HTTP (server.py)"""
 
 from __future__ import annotations
 
@@ -32,13 +32,17 @@ def main() -> None:
     except ValueError as error:
         sys.exit(str(error))
     if said.serve:
+        from buyer_finder import Finder as Buyers
         from company_finder import Finder as Companies
         from signal_finder import Finder as Signals
 
         from .server import serve
 
         one = (finder.model, finder.search)
-        serve({"/find": finder, "/company": Companies(*one), "/signals": Signals(*one)}, said.serve)
+        serve(
+            {"/find": finder, "/company": Companies(*one), "/signals": Signals(*one), "/buyers": Buyers(*one)},
+            said.serve,
+        )
         return
     if not said.website:
         asked.error("which website?")

@@ -70,10 +70,12 @@ class Model:
             )
         return None
 
-    def ask(self, system: str, user: str, shape: dict[str, Any], most: int = 2_500) -> dict[str, Any] | None:
-        """The answer in the shape that was asked for. None without one, and `trouble` says why."""
+    def ask(
+        self, system: str, user: str, shape: dict[str, Any], most: int = 2_500, think: str = "MINIMAL"
+    ) -> dict[str, Any] | None:
+        """The answer in the shape that was asked for. None without one, and `trouble` says why. `think` is how long Gemini may think first: MINIMAL, LOW, ..."""
         try:
-            question = self._question(system, user, shape, most)
+            question = self._question(system, user, shape, most, think)
             said = post.ask("the model", self._url, self._sign(), question, seconds=45, until=self.until)
             text, read, written = self._answer(said)
             with self._lock:
@@ -84,7 +86,7 @@ class Model:
             self.trouble = str(error)[:200]
             return None
 
-    def _question(self, system: str, user: str, shape: dict[str, Any], most: int) -> dict[str, Any]:
+    def _question(self, system: str, user: str, shape: dict[str, Any], most: int, think: str) -> dict[str, Any]:
         if self._openai:
             return {
                 "model": self.name,
@@ -99,7 +101,7 @@ class Model:
             "generationConfig": {
                 "temperature": 0,
                 "maxOutputTokens": most,
-                "thinkingConfig": {"thinkingLevel": "MINIMAL"},
+                "thinkingConfig": {"thinkingLevel": think},
                 "responseMimeType": "application/json",
                 "responseSchema": shape,
             },

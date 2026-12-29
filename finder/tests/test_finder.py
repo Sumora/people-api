@@ -32,7 +32,7 @@ class FakeModel(Model):
         new.asked = self.asked
         return new
 
-    def ask(self, system, user, shape, most=2500):
+    def ask(self, system, user, shape, most=2500, think="MINIMAL"):
         self.asked.append(user)
         self.usd += 0.001
         return self.says(system, user)

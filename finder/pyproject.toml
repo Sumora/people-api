@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "people-finder"
 version = "0.1.0"
-description = "Give it a company's website: who runs it, what kind of company it is, and what happened there lately, each with the page that says so."
+description = "Give it a company's website: who runs it, what kind of company it is, what happened there lately, and who has a fresh reason to buy from it, each with the page that says so."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Sumora" }]
@@ -19,12 +19,13 @@ vertex = ["google-auth>=2.30", "requests>=2.32"]       # Gemini through a Google
 people-finder = "people_finder.cli:main"
 company-finder = "company_finder.cli:main"
 signal-finder = "signal_finder.__main__:main"
+buyer-finder = "buyer_finder.__main__:main"
 
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/people_finder", "src/company_finder", "src/signal_finder"]
+packages = ["src/people_finder", "src/company_finder", "src/signal_finder", "src/buyer_finder"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
