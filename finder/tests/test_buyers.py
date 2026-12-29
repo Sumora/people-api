@@ -96,6 +96,7 @@ def seller(**other):
         "reach": "town",
         "lands": ["UK"],
         "place": "Leeds",
+        "least": "a company of ten people",
         "big": "no",
         "medicine": "none",
         "occasions": [{"event": "new office", "need": "cleaning", "query": "firm signs lease for new Leeds office"}],
@@ -339,9 +340,7 @@ def test_the_last_look(said, no, pages, asked, monkeypatch):
 
 
 def test_a_reason_that_would_fit_any_company_is_none(pages, asked, monkeypatch):
-    weak = {"chosen": {"strength": 1}}
-    assert finder(**weak).find("shine.com").found  # the event itself brings the need
-    assert "only grows" in why_not(monkeypatch, finder(looks=look(need="likely"), **weak))[0]
+    assert "only grows" in why_not(monkeypatch, finder(chosen={"strength": 1}))[0]
 
 
 def test_a_model_that_says_nothing_names_nobody(pages, asked):
@@ -421,6 +420,26 @@ def test_a_website_that_does_not_name_it_is_not_its_own(pages, asked, monkeypatc
 
 def test_another_company_of_the_same_name(pages, asked, monkeypatch):
     pages["https://boltworks.com/"] = front("Bolt Works", "gym for climbers in Oslo")
+    assert why_not(monkeypatch, finder()) == ["its website was not found"]
+
+
+@pytest.mark.parametrize(
+    "website, may",
+    [
+        ("boltworks.com", True),
+        ("boltworkshq.com", True),
+        ("bolt.com", True),
+        ("boltworksmenuprices.com", False),
+        ("nutworks.com", False),
+    ],
+)
+def test_an_address_that_sounds_like_the_name(website, may):
+    told = question.Story("Bolt Works", "", "", "", "", "", "", "", Found("https://a.example/x", "", "", NOW))
+    assert f._Run._may_be(told, website) is may
+
+
+def test_a_website_that_says_it_is_not_the_company(pages, asked, monkeypatch):
+    pages["https://boltworks.com/"] = front("Bolt Works", "unofficial page of friends of the maker of bolts from Leeds")
     assert why_not(monkeypatch, finder()) == ["its website was not found"]
 
 

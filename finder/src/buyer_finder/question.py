@@ -48,12 +48,13 @@ what: one plain sentence of at most 20 words: what it sells and for whom. No slo
 sells_to: "companies" when companies or other organisations are among its customers, "people" when only private people buy it, "unclear" when the text does not say what is sold.
 buyers: what kind of organisation buys it: industries, size and place, at most 25 words. As narrow as the website itself is: who only works for biotech has biotech buyers.
 never: who looks close and never buys it: whoever sells the same, whoever has it done by its own people, at most 25 words.
-reach: how far away its customers can be. "town" when its people have to come by, as for cleaning, moving, repairs or meals, and it names no more than one town or region. "countries" when it is bound to one or a few countries, by language, law, licence or because its people come by: most recruiters, builders, accountants, lawyers, agencies for local work. "world" when software, machines, goods or work over the internet can be bought from anywhere, or when it has offices or customers in many countries. Its own address alone binds it to nothing.
+reach: how far away its customers can be. "town" when its people have to come by, as for cleaning, moving, repairs or meals, and it names no more than one town or region. "countries" when it is bound to one or a few countries, by language, law, licence or because its people come by: most recruiters, builders, accountants, lawyers, agencies for local work. "world" when software, machines, goods or work over the internet can be bought from anywhere, or when it has offices or customers in many countries. Software for pay, tax or staff files is bound to the countries whose law it knows, those of its customers and offices. Its own address alone binds it to nothing.
 lands: two-letter codes of the countries of its customers when reach is "countries" or "town", at least that of its own; "EU" for all of the European Union. Empty for "world".
 place: the town or region when reach is "town"; else empty.
+least: the smallest buyer that is worth its while, by its prices, its named customers and its words, in at most 10 words: "a start-up with its first money", "a company of 50 people", "a group with thousands of staff".
 big: "yes" when it names very big, world-known companies as its customers or sells to large enterprises above all; else "no".
 medicine: which of its buyers bring medicines ("drugs") or medical devices ("devices") to the market; "both" or "none".
-occasions: {MOST_OCCASIONS} DIFFERENT events that become public when they happen to ONE buyer, and after which this buyer has to get exactly this within weeks, because it did not need it before, or needs much more of it. Good or neutral events only. The strongest first. The strongest event takes THREE of the places, each time for other buyers, so that other companies are found: another stage of money (seed, Series A, Series B), another of their trades, another region of the seller's market. Only events that newspapers or companies tell of one company by name: nobody tells of an audit, a budget or a change of tools. Ask of each: what must the company do next, and is that the very thing this seller sells? Some that hold:
+occasions: {MOST_OCCASIONS} DIFFERENT events that become public when they happen to ONE buyer, and after which this buyer has to get exactly this within weeks, because it did not need it before, or needs much more of it. Good or neutral events only. Money raised belongs here ONLY for sellers of what new money is usually spent on first: leaders and staff, accounts, insurance, law, press, brand and growth work, proof of security, tools for makers of software; for all others it is no reason by itself. The strongest first. The strongest event takes THREE of the places, each time for other buyers, so that other companies are found: another stage of money (seed, Series A, Series B), another of their trades, another region of the seller's market. Only events that newspapers or companies tell of one company by name: nobody tells of an audit, a budget or a change of tools. Ask of each: what must the company do next, and is that the very thing this seller sells? Some that hold:
 - who finds leaders or staff: money for a new stage (first launch, first sales team, a new country), a first product approved, a new head of the very department it fills. The jobs that the event makes have to be the jobs that this seller fills: a plant needs workers, not a head of sales.
 - websites, brands, design: a new name, a merger or split, a new head of marketing, money before the first big launch. Whoever has just shown a new website or brand needs none.
 - press and marketing: money raised, a product launched, a new country, a new head of marketing.
@@ -64,7 +65,7 @@ occasions: {MOST_OCCASIONS} DIFFERENT events that become public when they happen
 - tools for makers of software: money raised by a company that builds software, a new product going to many users, a new head of engineering.
 - shipping, packing, shop software: a brand that starts to sell online, enters a country or raises money, a new warehouse.
 - machines and parts: a new plant, a new line, more capacity, a big order won.
-- languages: a start in a new country, a purchase abroad, a product launched in new countries.
+- languages: a start in a new country with another language, a purchase abroad, a product launched in new countries. Never money raised.
 For each occasion:
   event: 3 to 6 words.
   need: what the buyer has to get next, in the words of what this seller sells, at most 14 words.
@@ -93,21 +94,21 @@ Leave out texts that are a list, an opinion, a market report, an advertisement, 
 LOOK = f"""You check, for a seller, whether a company in the news is really somebody to call this week. {_DATA} Be strict: a wrong name costs the seller's trust, a missing one costs nothing. You get the seller, the news with its page, and what the company's own website says. Answer in this order:
 does: what this company does, at most 10 words.
 next: what the company itself has to do, hire or buy in the next weeks because of this event, by the page and by its trade, at most 20 words. Name the very people, things or services. A new plant needs workers, machines and cleaning; money for a trial needs doctors and centres; money for a launch needs a sales team.
-role: "customer" when a company of this trade, size and place buys what the seller sells; "competitor" when it sells the same or does it for others itself; "supplier", "investor", "public" (an office of the state), "media", "giant" (so big that it has its own people for this) or "other" when its trade, size or stage is not that of the seller's buyers.
-served: "yes" when the seller works where the company needs it, else "no".
+role: "customer" when a company of this trade, size and place buys what the seller sells; "competitor" when it sells the same or does the same work for others as a service; "supplier", "investor", "public" (an office of the state), "media", "giant" (so big that it has its own people for this) or "other" when its trade or stage is not that of the seller's buyers, or when it is smaller than the smallest buyer that is worth the seller's while.
+served: "no" when the page or the company's website shows that it needs this in a place where the seller does not work; "yes" when the seller works there, when the seller works everywhere, or when no place is told.
 happened: "yes" when the page reports that this happened to this very company, was signed, decided or officially announced; "no" when it is a guess, a plan without a decision, an advertisement, a look back, a description of what is there anyway, or something else than the statement says.
 earlier: when the page shows that this very thing happened or was public before the first of these days, that day as YYYY-MM-DD; else empty.
 need: compare "next" with what the seller sells, word by word.
 "direct": this event itself makes the company get this very thing: a signed lease brings fitting out, cleaning and a move; a first product approved brings its sales team; a new country brings its language, staff and law.
 "likely": the page itself names a use of the money, a plan or a gap that this seller fills ("to hire a sales team", "to open in Germany"); or it is the usual first step of a company of this age after exactly this event, such as proof of security, a board's insurance or outside accounts after the first large round.
-"stretched": the only link is growth, support, scale or a new boss as such; it could be said of any company at any time; or something else has to happen first.
+"stretched": money was raised, and the page does not name this use, nor is it what a young company usually buys first with new money (people, accounts, insurance, press and growth, proof of security, tools for its makers of software); or the only link is growth, support, scale or a new boss as such; it could be said of any company at any time; or something else has to happen first.
 "other": the event makes it need something else: other jobs than those the seller fills, workers for a plant and no leaders, another product, another place.
-"has": it must already have it for this to have happened, the page names somebody else who does it, or shows it as done. A post that has just been filled needs no search any more, an office that is open or shared with others needs no fitting out, a new brand or website that is shown needs no design.
+"has": it must already have it for this to have happened, the page names somebody else who does it, or shows it as done. A post that has just been filled needs no search any more, an office that is open or shared with others needs no fitting out, a new brand or website that is shown needs no design. Whatever has to be there BEFORE an opening, a start or a trial (signs, machines, fitting out, a move, whoever runs the trial) is there once the page says that it has opened, begun, or treated its first patient.
 site: "same" when the website is surely the one of the company in the news, by name and trade; "other" when it is somebody else's; "open" when nothing shows it.
 why: for the seller, one plain sentence of 10 to 26 words that begins with "It" and says what the company needs now and why this event brings it: "It needs its second office in Leeds fitted out before the move in spring." or "It needs its first sales leaders, for the approval lets it sell the product from now on." The need has to be a thing that the seller sells, in plain words, and it has to come from THIS event: never give another event of the seller's list as the ground. The reader has just read the news, so do not tell it again. Only facts from the page, numbers in digits as the page has them. No name of a person, no praise, no sales words, nothing as vague as "to support its growth"."""
 
 CHOOSE = f"""You have sold for this seller for twenty years, and you go through a list that a machine has made: companies in the news that are said to need the seller now. {_DATA} The machine makes certain mistakes; look for them. For each number:
-fault: "invented" when "said to need" gives as ground something that the news does not tell, such as another event; "filled" when the need is to find somebody for a post that the news shows as filled; "rival" when the company sells the same as the seller, or makes it itself for others; "other" when what the event brings is something else than the seller sells, other people, other goods, other work; "done" when the page shows it as done or given to somebody else; "size" when the company is a world-known giant or of thousands of people and the seller serves small ones, or a handful of people and the seller serves only big ones; "kind" when organisations of this kind do not buy this at all; "none" when there is no such fault. That it may have people of its own or a supplier already is no fault: that may be said of anybody.
+fault: "invented" when "said to need" gives as ground something that the news does not tell, such as another event; "filled" when the need is to find somebody for a post that the news shows as filled; "rival" when the company sells the same as the seller, or does the same work for others as a service; "other" when what the event brings is something else than the seller sells, other people, other goods, other work; "done" when the page shows it as done or given to somebody else, or when it had to be there before something that has already opened, begun or been delivered; "size" when the company is a world-known giant or of thousands of people and the seller serves small ones, or when it is smaller than the smallest buyer that is worth the seller's while: a start-up with its first money buys nothing from who serves groups; "kind" when organisations of this kind do not buy this at all; "none" when there is no such fault. That it may have people of its own or a supplier already is no fault: that may be said of anybody.
 strength: 3 when the event itself brings the need, 2 when it is what companies of this kind and age usually do next, 1 when the event only shows growth and nothing in the news or the trade points to this need."""
 
 _TEXT = {"type": "STRING"}
@@ -134,6 +135,7 @@ _SELLER = _object(
     reach=_one_of("town", "countries", "world"),
     lands=_list(_TEXT, 12),
     place=_TEXT,
+    least=_TEXT,
     big=_one_of("yes", "no"),
     medicine=_one_of("drugs", "devices", "both", "none"),
     occasions=_list(_object(event=_TEXT, need=_TEXT, query=_TEXT), MOST_OCCASIONS + 1),
@@ -200,6 +202,7 @@ class Selling:
     never: str
     lands: tuple[str, ...]  # empty for the whole world
     place: str
+    least: str
     big: bool
     medicine: str
     occasions: tuple[Occasion, ...]
@@ -208,7 +211,7 @@ class Selling:
     def head(self) -> str:
         where = self.place or ", ".join(self.lands) or "the whole world"
         return (
-            f"SELLER: {self.name}. It sells: {self.what}\nWho buys it: {self.buyers}\nWho never buys it: {self.never}\nIt works in: {where}\n"
+            f"SELLER: {self.name}. It sells: {self.what}\nWho buys it: {self.buyers}\nThe smallest buyer that is worth its while: {self.least}\nWho never buys it: {self.never}\nIt works in: {where}\n"
             "What makes somebody need it: " + "; ".join(f"{one.event} ({one.need})" for one in self.occasions)
         )
 
@@ -255,7 +258,7 @@ def understand(model: Model, website: str, text: str) -> Selling | None:
     found = model.ask(UNDERSTAND, f"Website: {website}\n\n{text}", _SELLER, most=1_800)
     if not found:
         return None
-    its = {word: tidy(found[word]) for word in ("name", "what", "sells_to", "buyers", "never", "medicine")}
+    its = {word: tidy(found[word]) for word in ("name", "what", "sells_to", "buyers", "never", "least", "medicine")}
     codes = [str(one).strip().upper() for one in _some(found["lands"])]
     lands = [it for one in codes for it in (_UNION if one in ("EU", "EUROPE") else ({"UK": "GB"}.get(one, one),))]
     if found["reach"] == "world":
@@ -488,12 +491,12 @@ def choose(model: Model, selling: Selling, stories: Sequence[Story]) -> bool:
         story.strength = strength if isinstance(strength, int) else 0
         if (fault := str(its.get("fault") or "nobody looked at it")) != "none":
             story.no = f"the last look: {fault}"
-        elif story.strength < 2 and story.need != "direct":
+        elif story.strength < 2:
             story.no = "the last look: it only grows"
     return True
 
 
-def page_text(story: Story, letters: int = 1_500) -> str:
+def page_text(story: Story, letters: int = 1_300) -> str:
     """What its page says: the article itself where it was opened, else what the search shows of it."""
     if story.told:
         return f"{story.told.text[:letters]} {story.told.before[:300]}".strip()

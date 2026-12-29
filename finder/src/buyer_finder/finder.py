@@ -56,7 +56,7 @@ USUAL_DAYS, MOST_DAYS, MOST_COMPANIES = 14, 30, 10
 FRONT_SECONDS, INNER_SECONDS, LAST_SECONDS = 10.0, 1.8, 22.5
 MOST_FOUND = 50  # results of one search: it costs the same as one with ten
 MOST_SIFTED = 32  # headlines of one search that go before the model
-MOST_READ, AT_ONCE = 8, 4  # stories of one search that are read, and so many in one question
+MOST_READ, AT_ONCE = 7, 4  # stories of one search that are read, and so many in one question
 MOST_EXAMINED = 20  # companies that are examined one by one
 MOST_PAGES = 5  # that tell the same story are tried, until one gives its day
 BEFORE_DAYS = 400  # so far back we look whether it was told before
@@ -67,7 +67,7 @@ MOST_TRIED = 4  # websites that could be the company's own
 _ENDINGS = {"GB": ("com", "co.uk"), "IN": ("com", "in"), "DE": ("com", "de"), "FR": ("com", "fr"), "NL": ("com", "nl")}
 #: What companies put behind their name in an address: mineralystx.com, acmehealth.com.
 _BEHIND = re.compile(
-    "labs|health|medical|pharma|group|tech|technologies|software|global|bank|energy|foods|robotics|security|online"
+    "labs|health|medical|pharma|therapeutics|group|tech|technologies|software|global|bank|energy|foods|robotics|security|online|studios|systems"
 )
 _WORTH = {"direct": 0, "likely": 1}
 
@@ -408,7 +408,7 @@ class _Run:
             return f"public since {seen.earlier}"
         if seen.need not in _WORTH:
             return f"a second look: the need is {seen.need} ({seen.next})"
-        if story.website and (seen.site == "other" or (seen.site == "open" and not story.linked)):
+        if story.website and (seen.site == "other" or (seen.site == "open" and not story.linked and not story.about)):
             return f"a second look: {story.website} is not surely its website"
         known = numbers_in(
             f"{question.page_text(story, 9_000)} {story.page.title} {story.page.text} {story.about} {story.day}"
@@ -631,8 +631,8 @@ class _Run:
         return (
             label == name
             or (len(label) > 3 and name.startswith(label))
-            or (len(name) > 3 and label.startswith(name))
-            or bool(len(first) > 4 and label != behind and (len(behind) < 4 or _BEHIND.fullmatch(behind)))
+            or (len(name) > 3 and label.startswith(name) and _is_tail(label.removeprefix(name)))
+            or bool(len(first) > 3 and label != behind and _is_tail(behind))
         )
 
     def _proved(self, story: Story, website: str, linked: bool) -> tuple[str, str] | None:
@@ -644,7 +644,9 @@ class _Run:
             return (website, "") if linked and not gone and self._may_be(story, website) else None
         words, title = " ".join(its.sheet.lines)[:20_000], its.sheet.about.get("title", "")
         said = its.sheet.about.get("description", "")
-        if not names_company(f"{title} {its.name} {words}", story.company):
+        if not names_company(f"{title} {its.name} {words}", story.company) or _NOT_ITS_OWN.search(
+            f"{title} {said} {words}"
+        ):
             return None
         if not linked:
             there = {word[:6] for word in fold(f"{title} {said} {words}").split()}
@@ -706,6 +708,15 @@ def _is_no_proof(url: str) -> bool:
 
 #: Adverts for jobs have no day, and they praise what has just happened.
 _JOBS = re.compile(r"/(?:jobs?|careers?|vacanc\w+|positions?)/|greenhouse|lever\.co|ashbyhq", re.I)
+
+
+#: So speak the websites of others about it.
+_NOT_ITS_OWN = re.compile(r"\bunofficial\b|\bnot (?:affiliated|associated) with\b|\bdomain (?:is )?for sale\b", re.I)
+
+
+def _is_tail(letters: str) -> bool:
+    """May this stand behind the name in its address? "tx" and "health" may, "menusprice" may not."""
+    return len(letters) < 5 or bool(_BEHIND.fullmatch(letters))
 
 
 def _guesses(story: Story) -> list[str]:
