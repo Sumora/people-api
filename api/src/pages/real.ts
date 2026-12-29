@@ -57,30 +57,30 @@ const SAID: Record<KindName, Record<string, unknown>> = {
   buyers: {
     found: true,
     seller: {
-      website: "walkersands.com",
-      what: "Walker Sands is an integrated marketing and public relations agency for growth-stage and enterprise B2B companies.",
-      buyers: "Growth-stage and enterprise B2B technology, SaaS, ecommerce, and professional services companies mainly in the United States.",
+      website: "bettsrecruiting.com",
+      what: "Betts Recruiting places sales, marketing, and customer success staff for growing technology companies.",
+      buyers: "Fast-growing technology and tech-enabled companies, startups, unicorns, and Fortune 500 firms across the United States.",
     },
     companies: [
       {
-        company: "Crux",
-        website: "crux.com",
-        what: "Crux closed a $100 million Series C funding round co-led by G2 Venture Partners and CalSTRS.",
+        company: "Aurascape",
+        website: "aurascape.ai",
+        what: "Aurascape has raised USD $55 million in Series B funding to support international expansion and team growth.",
         kind: "funding",
-        date: "2026-12-16",
-        source: "https://crux.com/blog/what-our-100-million-series-c-means-for-crux-clients",
-        title: "What our $100 million Series C means for Crux clients",
-        why: "It needs demand generation and brand messaging because the company has just announced a 100 million dollar Series C funding round.",
+        date: "2026-12-15",
+        source: "https://securitybrief.com.au/story/aurascape-raises-usd-55-million-for-ai-security-platform",
+        title: "Aurascape raises USD $55 million for AI security platform",
+        why: "It needs to hire sales and customer success staff to grow its teams after raising USD $55 million in Series B funding.",
         sure: "sure",
       },
     ],
     days: 14,
-    looked_at: ["your website", "web search"],
+    looked_at: ["your website", "813 checked events of the last 14 days"],
     why: null,
-    website: "walkersands.com",
+    website: "bettsrecruiting.com",
   },
 };
-const SECONDS: Record<KindName, number> = { who: 9.7, company: 9.6, signals: 13.8, buyers: 24.3 };
+const SECONDS: Record<KindName, number> = { who: 9.7, company: 9.6, signals: 13.8, buyers: 9.6 };
 
 export function real(env: Env, name: KindName): Record<string, unknown> {
   const n = numbers(env);
