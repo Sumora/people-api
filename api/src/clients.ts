@@ -32,6 +32,9 @@ const LOOPBACK = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?(?=[/
 /** Older versions of Cursor. A name without a dot belongs to nobody (RFC 8252, 7.1), so it is the only one. */
 const CURSOR = "cursor://anysphere.cursor-mcp/oauth/callback";
 
+/** Hands the code on to whatever "state" says: a program on any port, any extension, any github.dev page. So nobody stands behind it. */
+const PASSES_ON = "https://vscode.dev/redirect";
+
 export const isLocal = (uri: string): boolean => LOOPBACK.test(uri);
 const siteOf = (host: string): string => parse(host, { allowPrivateDomains: true }).domain ?? host;
 
@@ -52,7 +55,8 @@ const samePlace = (a: string, b: string): boolean => {
 };
 export const isListed = (client: Client, uri: string): boolean => client.uris.some((u) => samePlace(u, uri));
 
-const nameOf = (value: unknown): string | null => (typeof value === "string" ? line(value.slice(0, 60), "client_name", 60) : null);
+/** Without curly quotes: we put our own around it, and nothing in it may look like our words after them. */
+const nameOf = (value: unknown): string | null => (typeof value === "string" ? line(value.slice(0, 60).replace(/[\p{Pi}\p{Pf}\u201e]+/gu, " "), "client_name", 60) : null);
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v) => typeof v === "string") : []);
 
 // ── Registration (RFC 7591) ──────────────────────────────────────────────────────────────────────
@@ -150,7 +154,7 @@ export function shown(client: Client, to: string): Shown {
   const web = to.startsWith("https:");
   const local = !web;
   const place = web ? new URL(to).hostname : isLocal(to) ? "your computer" : "your device";
-  const known = web || to === CURSOR ? (to === CURSOR ? "Cursor" : KNOWN.find((k) => k.uris.includes(to))?.name) : KNOWN.find((k) => k.id === client.id)?.name;
+  const known = to === PASSES_ON ? undefined : web || to === CURSOR ? (to === CURSOR ? "Cursor" : KNOWN.find((k) => k.uris.includes(to))?.name) : KNOWN.find((k) => k.id === client.id)?.name;
   const title = known ?? (web ? siteOf(place) : client.id.startsWith("https://") ? siteOf(new URL(client.id).hostname) : isLocal(to) ? "a program on your computer" : "an app on your device");
   return { title, claims: known || !client.name || client.name === title ? null : client.name, place, local, sure: web && known !== undefined };
 }

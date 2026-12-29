@@ -173,10 +173,13 @@ export async function token(c: Ctx) {
 const REFRESH = /^ppl_rt_([A-Za-z0-9]{20})[A-Za-z0-9]{32}([0-9a-f]{20})$/;
 const markOf = async (env: Env, text: string) => (await salted(secret(env, "HASH_SALT"), "refresh", text)).slice(0, 20);
 
-/** A new pair. The refresh token says which app it belongs to, and has a mark so that nobody can make one up. */
-async function newPair(env: Env, appId: string) {
+/**
+ * A new pair. The refresh token says which app it belongs to, and has a mark so that nobody can make one up.
+ * The one after `last` always comes out the same, so that two calls at the same moment get the same.
+ */
+async function newPair(env: Env, appId: string, last?: string) {
   const access = `ppl_at_${randomText(43)}`;
-  const text = `ppl_rt_${appId}${randomText(32)}`;
+  const text = `ppl_rt_${appId}${last ? (await salted(secret(env, "HASH_SALT"), "next", last)).slice(0, 32) : randomText(32)}`;
   const refreshToken = text + (await markOf(env, text));
   return {
     accessHash: await sha256(access),
@@ -250,19 +253,23 @@ async function refresh(c: Ctx, field: (name: string) => string) {
   const app = await appOf(c.env, given);
   if (!app || app.client_id !== field("client_id") || app.expires_at <= Date.now()) throw no;
   const hash = await sha256(given);
-  // An old one comes back: two have it, and one of them is a thief. Nobody can tell which, so both are out.
-  if (!sameHash(hash, app.refresh_hash)) {
+  const pair = await newPair(c.env, app.id, given);
+  // An app that asks two things at once, or did not get our answer, sends the same token again. For a moment it gets the same new one.
+  const turnedAt = app.expires_at - RULES.appDays * DAY;
+  const justTurned = sameHash(pair.refreshHash, app.refresh_hash) && Date.now() < turnedAt + RULES.refreshAgainSeconds * 1000;
+  // Later an old one means that two have it, and one of them is a thief. Nobody can tell which, so both are out.
+  if (!sameHash(hash, app.refresh_hash) && !justTurned) {
     await end(c.env, app.id);
     throw no;
   }
   const minute = await take(c.env, `refresh:${app.id}`, MINUTE, RULES.refreshesPerMinute);
   if (!minute.ok) throw slowDown("Too many new tokens in one minute.", minute.resetIn);
-  const pair = await newPair(c.env, app.id);
-  const [turned] = await DB.batch([
+  const [, made] = await DB.batch([
     DB.prepare("UPDATE apps SET refresh_hash = ?3, expires_at = ?4 WHERE id = ?1 AND refresh_hash = ?2").bind(app.id, hash, pair.refreshHash, pair.until),
+    // Also for the second of two calls at the same moment: the first has put the same hash there.
     DB.prepare("INSERT INTO app_tokens (hash, app_id, expires_at) SELECT ?3, id, ?4 FROM apps WHERE id = ?1 AND refresh_hash = ?2").bind(app.id, pair.refreshHash, pair.accessHash, pair.accessUntil),
   ]);
-  if (turned!.meta.changes === 0) {
+  if (made!.meta.changes === 0) {
     await end(c.env, app.id);
     throw no;
   }

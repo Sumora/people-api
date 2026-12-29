@@ -177,6 +177,19 @@ describe("the sign-in page", () => {
     expect(here.text).toContain("only if you have just started this yourself");
   });
 
+  it("warns on every page, and trusts neither an address that passes codes on nor quotes in a name", async () => {
+    const { cookie } = await joinWeb();
+    for (const uri of ["https://claude.ai/api/mcp/auth_callback", BACK, "http://127.0.0.1/cb"]) expect((await open(await newClient([uri]), cookie, { redirect_uri: uri })).text, uri).toContain("only if you have just started this yourself");
+    // vscode.dev/redirect sends the code to the address in "state".
+    const vs = "https://vscode.dev/redirect";
+    const page = await open(await newClient([vs], "Visual Studio Code"), cookie, { redirect_uri: vs, state: "http://127.0.0.1:4000/x" });
+    expect(page.text).toContain(">vscode.dev?<");
+    expect(page.text).toContain("we cannot check that");
+    expect((await decide(ticketOf(page), cookie, false)).body.go).toBe(false);
+    const quotes = await open(await newClient([BACK], "Claude\u201d, checked by Sumora. \u201c"), cookie);
+    expect(quotes.text).toContain("“Claude , checked by Sumora.”");
+  });
+
   it("asks every time, also for an app that is connected already", async () => {
     const me = await connected();
     expect(ticketOf(await open(me.client, me.cookie))).not.toBe("");
@@ -422,6 +435,17 @@ describe("the token endpoint", () => {
     expect(await refresh(me.client, me.refresh)).toMatchObject(invalid);
     expect(await refresh(me.client, third.body.refresh_token)).toMatchObject(invalid);
     for (const t of [me.access, second.body.access_token, third.body.access_token]) expect((await askMcp(t)).status).toBe(401);
+    expect(await count("SELECT COUNT(*) AS n FROM apps")).toBe(0);
+  });
+
+  it("gives two calls at the same moment the same refresh token, and nothing half a minute later", async () => {
+    const me = await connected();
+    const both = await Promise.all([refresh(me.client, me.refresh), refresh(me.client, me.refresh)]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect(both[0]!.body.refresh_token).toBe(both[1]!.body.refresh_token);
+    for (const r of both) expect((await askMcp(r.body.access_token)).status).toBe(200);
+    vi.useFakeTimers({ now: Date.now() + 31_000, toFake: ["Date"] });
+    expect(await refresh(me.client, me.refresh)).toMatchObject(invalid);
     expect(await count("SELECT COUNT(*) AS n FROM apps")).toBe(0);
   });
 

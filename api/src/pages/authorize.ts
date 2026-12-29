@@ -19,7 +19,7 @@ export const consent = (c: Ctx, app: Shown, email: string, balanceMicro: number,
   small(c, `Connect ${app.title}`, html`<div id="ask-them">
 <h1>Connect <span class="whole">${app.title}?</span></h1>
 <p class="sub">It may ask questions here, paid from your credit ($${(balanceMicro / 1e6).toFixed(2)} left). Nothing else.</p>
-<p class="sub">${app.local ? (!app.title.endsWith(app.place) && html`It runs on <strong>${app.place}</strong>. `) : html`You go back to <strong>${app.place}</strong>. `}${app.claims && html`It calls itself “${app.claims}”, but we cannot check that. `}${app.local && "Press Allow only if you have just started this yourself."}</p>
+<p class="sub">${app.local ? (!app.title.endsWith(app.place) && html`It runs on <strong>${app.place}</strong>. `) : html`You go back to <strong>${app.place}</strong>. `}${app.claims && html`It calls itself “${app.claims}”, but we cannot check that. `}Press Allow only if you have just started this yourself.</p>
 <p class="act"><button type="button" class="btn" id="allow" data-ticket="${ticket}">Allow</button><button type="button" class="btn dark" id="no">No</button></p>
 <p class="say" id="allow-say" role="alert"></p>
 <p class="fine">You are signed in as <strong>${email}</strong>. <button type="button" class="link" id="other">Not you?</button><br>You can disconnect it at any time <a href="/app#apps-title">on your account page</a>.</p>

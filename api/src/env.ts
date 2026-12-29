@@ -113,6 +113,8 @@ export const RULES = {
   allowsPerDay: 50,
   allowMinutes: 10,
   refreshesPerMinute: 10,
+  /** So long the same refresh token may come twice. */
+  refreshAgainSeconds: 30,
   registrationsPerMinute: 20,
   appLooksPerMinute: 30,
   googlePerMinute: 20,

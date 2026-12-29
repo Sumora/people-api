@@ -164,7 +164,7 @@ $RUN "SELECT id FROM accounts a WHERE balance_micro <> COALESCE((SELECT SUM(delt
 ```
 
 - **Stop everything:** `API_ON` to `"off"` and deploy. "Leave me out", signing in to an account that exists, deleting it, and messages about payments keep working.
-- **Go back:** `npx wrangler rollback -c wrangler.prod.jsonc`. The database does not go back with it: a version from before `0002_limits.sql` cannot send codes any more.
+- **Go back:** `npx wrangler rollback -c wrangler.prod.jsonc`. The database does not go back with it: a version from before `0002_limits.sql` cannot send codes any more. A version from before `0003_apps.sql` does not know connected apps: if somebody deletes their account there, their app stays in the database and its tokens work again after the next deploy. So end all apps right after going back, everybody signs in again later: `$RUN "DELETE FROM apps; DELETE FROM app_tokens; DELETE FROM app_codes"`.
 - **New list of throw-away mail domains:** `npm run throwaway`, look at the change, deploy.
 - **Cron:** every 5 minutes stuck reservations are given back; every hour old answers, logs, codes, sessions and apps that nobody used for 60 days are deleted. "Leave me out" sends 30 mails a day at most. What is above that comes as one list after midnight UTC.
 - **A new version with a new file in `migrations/`:** apply the migrations first, then deploy at once.
