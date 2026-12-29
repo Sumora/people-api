@@ -1,0 +1,12 @@
+{
+  "name": "sumora",
+  "owner": { "name": "Sumora", "url": "https://trysumora.com" },
+  "description": "Sumora Free API for coding agents",
+  "plugins": [
+    {
+      "name": "sumora-free-api",
+      "source": "./plugin",
+      "description": "Who runs a company, what it is, what happened there lately, and who could buy from you. Each answer comes with the page that proves it."
+    }
+  ]
+}

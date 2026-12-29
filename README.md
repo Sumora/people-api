@@ -30,7 +30,7 @@ curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorizat
 }
 ```
 
-**For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)).
+**For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)). Claude Code can also take it as a [plugin](plugin): `/plugin marketplace add Sumora/people-api`, then `/plugin install sumora-free-api@sumora`.
 
 **Run it yourself**, with your own keys ([which ones](finder#keys)):
 
@@ -92,4 +92,4 @@ Wrong answers are the most useful thing you can send: [open an issue](../../issu
 
 Made by [Sumora](https://trysumora.com). The part that needs no key at all is a package of its own: [whorunsit](https://github.com/Sumora/whorunsit).
 
-The name Sumora and its sign are ours and not part of the licence. If you run this for others, put your own in [`api/public/static/logo.png`](api/public/static/logo.png), `touch.png` and `share.png`, the picture for shared links.
+The name Sumora and its sign are ours and not part of the licence. If you run this for others, put your own in [`api/public/static/logo.png`](api/public/static/logo.png), `touch.png` and `share.png`, the picture for shared links, and leave out [`plugin/`](plugin): it points to our server.

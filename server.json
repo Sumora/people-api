@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.trysumora/free-api",
+  "title": "Sumora Free API",
+  "description": "Who runs a company, what it is, what happened there lately, who could buy from you. With proof.",
+  "version": "0.1.0",
+  "websiteUrl": "https://trysumora.com/people-api",
+  "repository": {
+    "url": "https://github.com/Sumora/people-api",
+    "source": "github",
+    "id": "1515686260"
+  },
+  "icons": [
+    {
+      "src": "https://freeapi.trysumora.com/static/logo.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://freeapi.trysumora.com/mcp"
+    }
+  ]
+}

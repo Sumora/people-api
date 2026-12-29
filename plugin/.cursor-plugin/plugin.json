@@ -1,0 +1,12 @@
+{
+  "name": "sumora-free-api",
+  "version": "0.1.0",
+  "description": "Who runs a company, what it is, what happened there lately, and who could buy from you. Each answer comes with the page that proves it.",
+  "author": { "name": "Sumora" },
+  "homepage": "https://trysumora.com/people-api",
+  "repository": "https://github.com/Sumora/people-api",
+  "license": "MIT",
+  "keywords": ["mcp", "company-data", "enrichment", "people-search", "lead-generation"],
+  "logo": "https://freeapi.trysumora.com/static/logo.png",
+  "mcpServers": "./.mcp.json"
+}

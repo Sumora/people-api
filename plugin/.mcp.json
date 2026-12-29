@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sumora": {
+      "type": "http",
+      "url": "https://freeapi.trysumora.com/mcp"
+    }
+  }
+}
