@@ -88,23 +88,27 @@ export const today = (): string => new Date().toISOString().slice(0, 10);
 
 /** Takes the worst case out of today's pot. Returns the day to settle, or null when it is empty. */
 export async function takeFromPot(env: Env, pot: Pot, worstMicro: number): Promise<string | null> {
+  const { sql, read } = takeFromPotSql(env, pot, worstMicro);
+  return read(await sql.all());
+}
+
+/** The statement of `takeFromPot`, for a batch, and what makes the day of its result. */
+export function takeFromPotSql(env: Env, pot: Pot, worstMicro: number): { sql: D1PreparedStatement; read: (r: D1Result<any>) => string | null } {
   const { column, most } = POTS[pot];
-  const limit = usdToMicro(env[most], most);
-  if (limit < worstMicro) return null;
   const day = today();
-  const { meta } = await env.DB.prepare(
-    `INSERT INTO pool (day, used_micro, model_micro) VALUES (?1, ?3, ?4)
-     ON CONFLICT (day) DO UPDATE SET ${column} = ${column} + ?2 WHERE ${column} + ?2 <= ?5`,
-  )
-    .bind(day, worstMicro, pot === "searches" ? worstMicro : 0, pot === "model" ? worstMicro : 0, limit)
-    .run();
-  return meta.changes > 0 ? day : null;
+  return {
+    sql: env.DB.prepare(
+      `INSERT INTO pool (day, used_micro, model_micro) SELECT ?1, ?3, ?4 WHERE ?2 <= ?5
+       ON CONFLICT (day) DO UPDATE SET ${column} = ${column} + ?2 WHERE ${column} + ?2 <= ?5 RETURNING day`,
+    ).bind(day, worstMicro, pot === "searches" ? worstMicro : 0, pot === "model" ? worstMicro : 0, usdToMicro(env[most], most)),
+    read: ({ results }) => (results.length ? day : null),
+  };
 }
 
 /** Puts back what was not needed. Not called when the cost is unknown: then the worst case stands. */
-export async function settlePot(env: Env, pot: Pot, day: string, worstMicro: number, costMicro: number): Promise<void> {
+export function settlePotSql(env: Env, pot: Pot, day: string, worstMicro: number, costMicro: number): D1PreparedStatement {
   const { column } = POTS[pot];
-  await env.DB.prepare(`UPDATE pool SET ${column} = MAX(0, ${column} - ?2 + ?3) WHERE day = ?1`).bind(day, worstMicro, costMicro).run();
+  return env.DB.prepare(`UPDATE pool SET ${column} = MAX(0, ${column} - ?2 + ?3) WHERE day = ?1`).bind(day, worstMicro, costMicro);
 }
 
 // ── The purse: what bought credit pays for ─────────────────────────────────────────────

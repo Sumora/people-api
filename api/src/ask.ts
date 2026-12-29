@@ -4,8 +4,8 @@ import { askFinder, type Bill } from "./finder";
 import { ApiError, bad } from "./http";
 import { KINDS, priceOf, type AnyKind, type Fields, type KindName } from "./kinds";
 import { blocksFor, blocksSql, type Blocks } from "./leftout";
-import { giveBack, take } from "./limits";
-import { reserve, settle, settlePot, settlePurse, takeFromPot, takeFromPurse } from "./money";
+import { giveBack, giveBackSql, take, takeSql } from "./limits";
+import { reserve, settle, settlePotSql, settlePurse, takeFromPot, takeFromPotSql, takeFromPurse } from "./money";
 import { shopIsOpen } from "./shop";
 import type { Raw } from "./tidy";
 import { websiteOf } from "./website";
@@ -143,7 +143,10 @@ async function answerFor(c: Ctx, accountId: string, q: Question, early = lookUp(
   // Looked up after the finder: somebody may have asked to be left out while it was reading.
   const said = result.kind === "answer" ? await withoutLeftOut(env, q, result.answer) : null;
   const found = said !== null && q.kind.found(said);
-  await payer.settle(result.bill, found);
+  const complete = payer.searches || found;
+  // Side by side, and both to their end: the money is put right also when no copy can be kept.
+  const written = await Promise.allSettled([payer.settle(result.bill, found), said !== null && !q.search && complete && keepCopy(env, q, said)]);
+  for (const w of written) if (w.status === "rejected") throw w.reason;
 
   if (result.kind === "refused") {
     if (result.error === "not_a_website") throw new ApiError(400, "not_a_website", "That is not a website we can read. Nothing was charged.");
@@ -157,8 +160,6 @@ async function answerFor(c: Ctx, accountId: string, q: Question, early = lookUp(
     throw new ApiError(503, "try_again", "The finder had trouble with this one. Nothing was charged. Please try again in a minute.", {}, { "retry-after": "60" });
   }
 
-  const complete = payer.searches || found;
-  if (!q.search && complete) await keepCopy(env, q, said);
   if (!q.search && !complete && q.kind.why(said) !== "left_out") {
     const buyer = await env.DB.prepare("SELECT 1 FROM purchases WHERE account_id = ?1 AND state = 'paid' LIMIT 1").bind(accountId).first();
     if (buyer) console.error("an account that bought credit has used up its searches: is PAID_SEARCH_SHARE too low?");
@@ -220,27 +221,24 @@ async function fromPool(
   mostMicro = usdToMicro(env.ACCOUNT_POOL_USD_PER_DAY, "ACCOUNT_POOL_USD_PER_DAY"),
   most = whole(env.FREE_MISSES_PER_DAY, "FREE_MISSES_PER_DAY"),
 ): Promise<Payer | null> {
-  const place = await take(env, `miss:${accountId}`, DAY, most);
-  if (!place.ok) throw missesUsedUp(env, most, true);
-  const share = await take(env, `share:${accountId}`, DAY, mostMicro, worst);
-  if (!share.ok) {
-    await giveBack(env, place);
-    throw shareUsedUp(env);
-  }
-  const day = await takeFromPot(env, "searches", worst);
-  if (!day) {
-    await giveBack(env, share, worst);
-    await giveBack(env, place);
+  // All three at once, in one journey to the database. What was taken beside one that is full goes back.
+  const wants = [takeSql(env, `miss:${accountId}`, DAY, most), takeSql(env, `share:${accountId}`, DAY, mostMicro, worst)] as const;
+  const pot = takeFromPotSql(env, "searches", worst);
+  const [a, b, d] = await env.DB.batch([wants[0].sql, wants[1].sql, pot.sql]);
+  const [place, share, day] = [wants[0].read(a!), wants[1].read(b!), pot.read(d!)];
+  if (!place.ok || !share.ok || !day) {
+    const back = [place.ok && giveBackSql(env, place), share.ok && giveBackSql(env, share, worst), day && settlePotSql(env, "searches", day, worst, 0)].filter((s) => !!s);
+    if (back.length) await env.DB.batch(back);
+    if (!place.ok) throw missesUsedUp(env, most, true);
+    if (!share.ok) throw shareUsedUp(env);
     return null;
   }
   return {
     searches: true,
     async settle({ cost }, found) {
-      if (cost !== null) {
-        await settlePot(env, "searches", day, worst, cost);
-        await giveBack(env, share, worst - cost);
-      }
-      if (!isMiss(cost, found)) await giveBack(env, place);
+      const sql = cost !== null ? [settlePotSql(env, "searches", day, worst, cost), giveBackSql(env, share, worst - cost)] : [];
+      if (!isMiss(cost, found)) sql.push(giveBackSql(env, place));
+      if (sql.length) await env.DB.batch(sql);
     },
   };
 }
@@ -258,7 +256,7 @@ async function fromModelPot(env: Env, accountId: string, worst: number, ownKey: 
   return {
     searches: false,
     async settle({ model }, found) {
-      if (model !== null) await settlePot(env, "model", day, worst, model);
+      if (model !== null) await settlePotSql(env, "model", day, worst, model).run();
       if (!isMiss(model, found)) await giveBack(env, place);
     },
   };

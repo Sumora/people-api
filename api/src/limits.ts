@@ -13,24 +13,30 @@ export interface Taken {
 
 /** Counts up by one (or by an amount of money), unless that goes over the limit. One statement, so parallel calls cannot slip through. */
 export async function take(env: Env, bucket: string, windowMs: number, limit: number, amount = 1): Promise<Taken> {
+  const { sql, read } = takeSql(env, bucket, windowMs, limit, amount);
+  return read(await sql.all());
+}
+
+/** The statement of `take`, for a batch, and what makes `Taken` of its result. */
+export function takeSql(env: Env, bucket: string, windowMs: number, limit: number, amount = 1): { sql: D1PreparedStatement; read: (r: D1Result<any>) => Taken } {
   const now = Date.now();
   const period = Math.floor(now / windowMs);
   const end = (period + 1) * windowMs;
-  const resetIn = Math.ceil((end - now) / 1000);
-  if (limit < amount) return { ok: false, n: 0, resetIn, bucket, period };
-  const row = await env.DB.prepare(
-    `INSERT INTO counters (bucket, period, n, expires_at) VALUES (?1, ?2, ?5, ?3)
-     ON CONFLICT (bucket, period) DO UPDATE SET n = n + ?5 WHERE n + ?5 <= ?4 RETURNING n`,
-  )
-    .bind(bucket, period, end, limit, amount)
-    .first<{ n: number }>();
-  return { ok: row !== null, n: row?.n ?? limit, resetIn, bucket, period };
+  return {
+    sql: env.DB.prepare(
+      `INSERT INTO counters (bucket, period, n, expires_at) SELECT ?1, ?2, ?5, ?3 WHERE ?5 <= ?4
+       ON CONFLICT (bucket, period) DO UPDATE SET n = n + ?5 WHERE n + ?5 <= ?4 RETURNING n`,
+    ).bind(bucket, period, end, limit, amount),
+    read: ({ results: [row] }) => ({ ok: row !== undefined, n: row?.n ?? limit, resetIn: Math.ceil((end - now) / 1000), bucket, period }),
+  };
 }
 
 /** Counts down again, in the same period: it did not count after all, or cost less. Below zero it counts up: it cost more. */
 export async function giveBack(env: Env, t: Taken, amount = 1): Promise<void> {
-  await env.DB.prepare("UPDATE counters SET n = MAX(0, n - ?3) WHERE bucket = ?1 AND period = ?2").bind(t.bucket, t.period, amount).run();
+  await giveBackSql(env, t, amount).run();
 }
+export const giveBackSql = (env: Env, t: Taken, amount = 1): D1PreparedStatement =>
+  env.DB.prepare("UPDATE counters SET n = MAX(0, n - ?3) WHERE bucket = ?1 AND period = ?2").bind(t.bucket, t.period, amount);
 
 /** How far a counter stands, also when it did not count this time. */
 export async function countOf(env: Env, t: Taken): Promise<number> {
