@@ -1,5 +1,7 @@
 # Sumora Free API
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sumora-people-api-e9746034/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sumora-people-api-e9746034)
+
 [![basecamp.com is typed in and the name of who runs it appears with its proof; then trysumora.com, and companies appear that may need what it sells](live.webp)](https://trysumora.com/people-api)
 
 Give it a company's website. It answers four questions, and each answer comes with the page that proves it. [Try it on the page](https://trysumora.com/people-api), without an account. (The film shows answers from the copy; a new website takes about ten seconds.)
