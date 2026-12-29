@@ -108,7 +108,7 @@ describe("pages", () => {
     expect((await call("GET", "/app", { headers: { cookie: (await joinWeb()).cookie } })).text).not.toContain("og:image");
   });
 
-  it("hold no key: the board gets it from the script", async () => {
+  it("hold no key: the script puts it there", async () => {
     const me = await joinWeb();
     for (const p of ["/start", "/app"]) expect((await call("GET", p, { headers: { cookie: me.cookie } })).text, p).not.toMatch(/ppl_live_[A-Za-z0-9]/);
   });

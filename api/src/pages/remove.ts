@@ -2,9 +2,11 @@ import type { Ctx } from "../env";
 import { html } from "../html";
 import { ApiError, readText, refuseOtherSites } from "../http";
 import { leaveOut } from "../leftout";
-import { page } from "./layout";
+import { ARROW, line, page, way } from "./layout";
 
 type Typed = Record<string, string>;
+
+const RIBBON = way("remove", [[64, -5, 150, 0.1, 0, 70, -3], [88, 4, 170, 0.3, 40, 102, 2], [98, 18, 190, 0.9, 60, 116, 10], [80, 30, 180, 1.4, 0, 118, 26], [76, 46, 170, 2, 0, 118, 44], [94, 60, 180, 2.5, 0, 118, 60], [100, 78, 190, 3, 0, 114, 80], [80, 102, 220, 3, 0, 112, 102]]);
 
 /** A plain form that also works without scripts: this page is a right, not a feature. */
 function form(c: Ctx, typed: Typed, trouble: string | null, status = 200): Response {
@@ -16,20 +18,20 @@ function form(c: Ctx, typed: Typed, trouble: string | null, status = 200): Respo
     status,
     own: status !== 200,
     body: html`
-<section class="sheet">
+<section class="quiet">${RIBBON}<div class="w">
 <h1>Leave me out</h1>
-<p class="lede">You do not want to be named here? Fill this in and it works at once. You need no account, no proof and no reason.</p>
-${trouble && html`<p class="box bad" role="alert">${trouble}</p>`}
-<form class="form" method="post" action="/remove">
+<p class="lead">You do not want to be named here? Fill this in and it works at once. You need no account, no proof and no reason.</p>
+${trouble && html`<p class="say" role="alert">${trouble}</p>`}
+<form class="plain" method="post" action="/remove">
 <label for="website">Website of the company</label>
-<input id="website" name="website" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="acme.com" required maxlength="500" value="${v("website")}">
+${line(html`<input id="website" name="website" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="acme.com" required maxlength="500" value="${v("website")}">`)}
 <label for="name">Your name, first and last</label>
-<input id="name" name="name" type="text" autocomplete="name" required maxlength="200" value="${v("name")}">
+${line(html`<input id="name" name="name" type="text" autocomplete="name" required maxlength="200" value="${v("name")}">`)}
 <label for="email">Your e-mail address, in case we have a question</label>
-<input id="email" name="email" type="email" autocomplete="email" required maxlength="254" value="${v("email")}">
+${line(html`<input id="email" name="email" type="email" autocomplete="email" required maxlength="254" value="${v("email")}">`)}
 <label for="note">Anything we should know? <span>(you can leave this empty)</span></label>
-<textarea id="note" name="note" rows="3" maxlength="1000">${v("note")}</textarea>
-<button class="btn ink" type="submit">Leave me out</button>
+${line(html`<textarea id="note" name="note" rows="3" maxlength="1000">${v("note")}</textarea>`)}
+<p class="act"><button class="btn l" type="submit">Leave me out ${ARROW}</button></p>
 </form>
 <h2>What happens</h2>
 <ul>
@@ -40,7 +42,7 @@ ${trouble && html`<p class="box bad" role="alert">${trouble}</p>`}
 <li>If your name is on several websites, fill this in once for each.</li>
 <li>The page we read is not ours. To be gone from there as well, write to its owner.</li>
 </ul>
-</section>`,
+</div></section>`,
   });
 }
 
@@ -54,7 +56,7 @@ export async function removeSent(c: Ctx): Promise<Response> {
     return page(c, {
       title: "You are left out | Sumora Free API",
       own: true,
-      body: html`<section class="sheet"><h1>Done, you are left out</h1><p class="lede">From now on our answers for ${website} do not name you.</p><p>If you see your name there anyway, write to <a href="mailto:support@trysumora.com">support@trysumora.com</a>. We take it out by hand.</p></section>`,
+      body: html`<section class="quiet done">${RIBBON}<div class="w"><h1>Done, you are left out</h1><p class="lead">From now on our answers for ${website} do not name you.</p><p>If you see your name there anyway, write to <a href="mailto:support@trysumora.com">support@trysumora.com</a>. We take it out by hand.</p></div></section>`,
     });
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;

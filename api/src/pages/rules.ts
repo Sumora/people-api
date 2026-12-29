@@ -2,7 +2,10 @@ import { DAY, RULES, type Ctx } from "../env";
 import { html } from "../html";
 import { KINDS } from "../kinds";
 import { NAMES, NETWORKS, WORDS, numbers } from "../words";
-import { page } from "./layout";
+import { page, way } from "./layout";
+
+/** The ribbon keeps to the empty side of the page. */
+const RIBBON = way("rules", [[62, -3, 150, 0.1, 0, 70, -2], [84, 2, 170, 0.3, 40, 100, 1], [96, 9, 190, 0.9, 60, 114, 5], [82, 16, 180, 1.4, 0, 116, 16], [76, 25, 170, 2, 0, 116, 26], [92, 35, 180, 2.3, 0, 117, 36], [104, 46, 180, 3, 0, 118, 46], [86, 57, 180, 3.7, 0, 118, 57], [80, 68, 180, 4.1, 0, 118, 68], [97, 79, 190, 4.5, 0, 118, 80], [90, 91, 200, 5, 0, 118, 92], [76, 101, 220, 5, 0, 110, 101]]);
 
 const WHO = html`<p>Sumora Free API is made by Sumora, India. Write to <a href="mailto:support@trysumora.com">support@trysumora.com</a>, about anything on this page as well.</p>`;
 
@@ -12,9 +15,9 @@ export function terms(c: Ctx): Response {
     title: "Terms | Sumora Free API",
     description: "The rules for using Sumora Free API, in plain words.",
     here: "/terms",
-    body: html`<article class="sheet prose">
+    body: html`<article class="quiet">${RIBBON}<div class="w">
 <h1>Terms</h1>
-<p class="lede">Short and in plain words. By using Sumora Free API you agree to them. Last changed on 29 December 2026.</p>
+<p class="lead">Short and in plain words. By using Sumora Free API you agree to them. Last changed on 29 December 2026.</p>
 <h2>Who we are</h2>${WHO}
 <h2>What you may use it for</h2>
 <p>To find out who runs a company, what kind of company it is and what happened there, for business. You are responsible for what you do with an answer, and for keeping the law of your country and of theirs, also when you write to them.</p>
@@ -40,7 +43,7 @@ ${n.packs.length > 0 && html`<p>You can buy more credit in packs. Each is paid o
 <p>The source code has its own licence, MIT, and may be used for whatever that allows. These terms are about the answers that our server gives. If you run it yourself, they are not about you, but the law still is.</p>
 <h2>Changes</h2>
 <p>If we change these terms, the new ones stand here with their date, and <a href="${c.env.REPO_URL}">everybody can see on GitHub</a> what was changed.</p>
-</article>`,
+</div></article>`,
   });
 }
 
@@ -50,31 +53,32 @@ export function privacy(c: Ctx): Response {
     title: "Privacy | Sumora Free API",
     description: "What Sumora Free API reads, what it keeps and for how long, and how to be left out.",
     here: "/privacy",
-    body: html`<article class="sheet prose">
+    body: html`<article class="quiet">${RIBBON}<div class="w">
 <h1>Privacy</h1>
-<p class="lede">What we read, what we keep and for how long. Last changed on 29 December 2026.</p>
+<p class="lead">What we read, what we keep and for how long. Last changed on 29 December 2026.</p>
 <h2>Who we are</h2>${WHO}
 
 <h2>If you are named in an answer</h2>
 <p>Somebody asks who runs a company, or what happened there lately. A program then reads the company's own public pages, official company registers and the results of a web search. It hands out a name, a job and the page that says so, or a piece of company news that can name a person in a leading job. It does not look for private e-mail addresses, private phone numbers or anything else that is private, and we take such addresses and numbers out of the texts. ${NETWORKS}</p>
 <p>We keep an answer for ${KINDS.who.keepFound / DAY} days, and one about news for ${(KINDS.signals.keepFound / DAY) * 24} hours, so that we do not have to look again. Then it is deleted. The text of the pages is given to a language model of another company to be read, and the website's name to a web search service.</p>
 <p>We do this because it is a normal interest of business to know whom to talk to at a company, and because it is about your public role there, not about your private life. In the law of the EU and the UK that is called a legitimate interest.</p>
-<p class="box"><strong>You can say no.</strong> <a href="/remove">Leave me out</a> takes three fields and works at once, wherever you live. People in the EU and the UK have a right to object, and this is it. You can also ask us what we have about you, have it corrected or deleted, or complain to your data protection authority.</p>
+<p class="told"><strong>You can say no.</strong></p>
+<p><a href="/remove">Leave me out</a> takes three fields and works at once, wherever you live. People in the EU and the UK have a right to object, and this is it. You can also ask us what we have about you, have it corrected or deleted, or complain to your data protection authority.</p>
 
 <h2>If you use the API</h2>
-<div class="scroll" tabindex="0" role="region" aria-label="What we keep about you"><table>
-<thead><tr><th scope="col">What we keep</th><th scope="col">Why</th><th scope="col">How long</th></tr></thead>
-<tbody>
-<tr><td>Your e-mail address</td><td>To send you codes</td><td>Until you delete your account</td></tr>
-<tr><td>A scrambled fingerprint of your address</td><td>So that the free credit is given once</td><td>Also after that, as long as there is free credit</td></tr>
-<tr><td>Your keys, scrambled, with the last 4 letters</td><td>To know that it is you</td><td>Until you delete them</td></tr>
-<tr><td>Your questions: time, website, which question, found or not, price. Never the answer.</td><td>To show them to you</td><td>${RULES.keepLogDays} days</td></tr>
-<tr><td>What your credit was spent on: time and amount only</td><td>To get your credit right</td><td>Until you delete your account</td></tr>
-${n.packs.length > 0 && html`<tr><td>What you bought: pack, price, time and the number of the payment. Never your card.</td><td>To add the credit, and for refunds</td><td>Until you delete your account</td></tr>`}
-<tr><td>An answer you asked for with an Idempotency-Key</td><td>To give it to you again</td><td>24 hours</td></tr>
-<tr><td>A sign-in cookie, only this one</td><td>To keep you signed in</td><td>${RULES.sessionDays} days</td></tr>
-<tr><td>Your network address, scrambled anew each day</td><td>To stop people who make many accounts, and to count the questions asked without one</td><td>About a day</td></tr>
-</tbody></table></div>
+<table class="kept" role="table" aria-label="What we keep about you">
+<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">What we keep</th><th role="columnheader" scope="col">Why</th><th role="columnheader" scope="col">How long</th></tr></thead>
+<tbody role="rowgroup">
+<tr role="row"><td role="cell">Your e-mail address</td><td role="cell">To send you codes</td><td role="cell">Until you delete your account</td></tr>
+<tr role="row"><td role="cell">A scrambled fingerprint of your address</td><td role="cell">So that the free credit is given once</td><td role="cell">Also after that, as long as there is free credit</td></tr>
+<tr role="row"><td role="cell">Your keys, scrambled, with the last 4 letters</td><td role="cell">To know that it is you</td><td role="cell">Until you delete them</td></tr>
+<tr role="row"><td role="cell">Your questions: time, website, which question, found or not, price. Never the answer.</td><td role="cell">To show them to you</td><td role="cell">${RULES.keepLogDays} days</td></tr>
+<tr role="row"><td role="cell">What your credit was spent on: time and amount only</td><td role="cell">To get your credit right</td><td role="cell">Until you delete your account</td></tr>
+${n.packs.length > 0 && html`<tr role="row"><td role="cell">What you bought: pack, price, time and the number of the payment. Never your card.</td><td role="cell">To add the credit, and for refunds</td><td role="cell">Until you delete your account</td></tr>`}
+<tr role="row"><td role="cell">An answer you asked for with an Idempotency-Key</td><td role="cell">To give it to you again</td><td role="cell">24 hours</td></tr>
+<tr role="row"><td role="cell">A sign-in cookie, only this one</td><td role="cell">To keep you signed in</td><td role="cell">${RULES.sessionDays} days</td></tr>
+<tr role="row"><td role="cell">Your network address, scrambled anew each day</td><td role="cell">To stop people who make many accounts, and to count the questions asked without one</td><td role="cell">About a day</td></tr>
+</tbody></table>
 <p>What is too old is deleted every hour. Our database has a backup, so that an accident does not lose everything: what was deleted is still in there for up to 30 days, and then gone from there too.</p>
 <p>If you bring your own search key, we pass it on for that one question. We neither store it nor write it into a log. There are no advertising and no counting scripts on these pages.</p>
 
@@ -83,6 +87,6 @@ ${n.packs.length > 0 && html`<tr><td>What you bought: pack, price, time and the 
 
 <h2>Who else sees something</h2>
 <p>Cloudflare runs our servers. Resend sends our mails.${n.packs.length > 0 && html` Dodo Payments sells the credit packs: it gets your e-mail address from us and your payment details from you, and it keeps invoices as long as the law wants, also after you delete your account here.`} A web search service and a language model get the question about the company, but never who asked it. These companies also work outside your country. We sell nothing to anybody.</p>
-</article>`,
+</div></article>`,
   });
 }

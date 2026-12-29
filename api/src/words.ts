@@ -11,6 +11,8 @@ export interface Words {
   short: string;
   tool: string;
   asks: string;
+  /** The same as a sentence that a website ends. */
+  sentence: string;
   gives: string;
   /** You pay when ... */
   paidWhen: string;
@@ -25,6 +27,7 @@ export const WORDS: Record<KindName, Words> = {
     short: "People",
     tool: "find_person",
     asks: "Who runs this company?",
+    sentence: "Who runs",
     gives: "The name of the person in charge and their job.",
     paidWhen: "somebody is named",
     unit: "a name",
@@ -35,6 +38,7 @@ export const WORDS: Record<KindName, Words> = {
     short: "Company",
     tool: "find_company",
     asks: "What kind of company is this?",
+    sentence: "What is",
     gives: "What it does, whom it sells to, where it is, its size, its founding year, and its general e-mail address and phone number.",
     paidWhen: "at least one fact is proved, beside the name and the links",
     unit: "the facts about a company",
@@ -45,6 +49,7 @@ export const WORDS: Record<KindName, Words> = {
     short: "Signals",
     tool: "find_signals",
     asks: "What happened there lately?",
+    sentence: "What's new at",
     gives: "New jobs, funding, launches, new offices, new leaders and more from the last days, each with its date and why it matters.",
     paidWhen: "at least one event is proved",
     unit: "the news of a company",

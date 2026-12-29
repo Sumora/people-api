@@ -1,6 +1,6 @@
 # Sumora Free API
 
-[![A website is typed on a split-flap board; it answers who runs the company, what it does and what happened there](live.webp)](https://trysumora.com/people-api)
+[![A website is typed into the sentence Who runs, and the name of the person melts into place, with the pages that prove it](live.webp)](https://trysumora.com/people-api)
 
 Give it a company's website. It answers three questions, and each answer comes with the page that proves it.
 

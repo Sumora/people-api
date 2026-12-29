@@ -4,11 +4,14 @@ import type { KindName } from "../kinds";
 import { SIZES, type FactName } from "../kinds/company";
 import { DAYS, MOST_SIGNALS, SIGNAL_KINDS } from "../kinds/signals";
 import { NAMES, NETWORKS, PRODUCT, WORDS, numbers, readable } from "../words";
-import { forAgent, ownSearch, page, terminal, wall, ways } from "./layout";
+import { forAgent, ground, ownSearch, page, terminal, way, ways } from "./layout";
 import { real } from "./real";
 
 type Row = [string, string];
 const rows = (all: Row[]): Html => html`<dl class="fields">${all.map(([k, v]) => html`<div><dt><code>${k}</code></dt><dd>${v}</dd></div>`)}</dl>`;
+
+/** Code on a dark ground from one side of the window to the other. `k` gives each its own edge. */
+const band = (k: number, ...inside: Html[]): Html => html`<div class="band">${ground("ink", k, { f: 3 })}${inside}</div>`;
 
 /** JSON with its field names in another colour. */
 const json = (text: string): Html => html`${text.split(/("[a-z_]+")(?=:)/).map((t, i) => (i % 2 ? html`<i>${t}</i>` : t))}`;
@@ -112,37 +115,35 @@ export function docs(c: Ctx): Response {
     here: "/docs",
     scripts: ["docs.js"],
     body: html`
-<section class="night head">
-<div class="wrap two">
-<div>
-<h1>Docs</h1>
-<p class="lede">One key, three questions about a company. Everything stands on this page. For programs there is <a href="/openapi.json">openapi.json</a>, for coding agents <a href="/SKILL.md">SKILL.md</a>.</p>
-</div>
-<div class="case">${wall("w-docs", html`${NAMES.map((k) => html`<p data-k="2"><a href="#${k}" aria-label="${WORDS[k].asks} GET /v1/${k}">GET /v1/${k}</a></p><p data-on="wide" data-st="dim"><span>${WORDS[k].asks}</span><span data-end>${n.price[k]}</span></p><p data-on="phone" data-st="dim">${WORDS[k].asks}</p><p data-on="phone" data-st="gold">${n.price[k]}</p>`)}`)}</div>
+<section class="top docs-top">
+${way("docs", [[108, -10, 150, 0.1, 0, 112, -8], [88, 6, 170, 0.3, 40, 106, 2], [66, 12, 180, 0.2, 80, 92, 8], [60, 28, 180, 0.1, 0, 90, 16], [78, 37, 180, 0.5, -60, 106, 24], [96, 26, 180, 1, -90, 118, 30], [107, 48, 200, 1.7, 0, 118, 60], [101, 76, 200, 2.1, 0, 116, 90], [92, 102, 210, 2.1, 0, 112, 104], [104, 126, 200, 2.4, 0, 120, 120]])}
+<div class="w">
+<h1 class="giant">Docs</h1>
+<p class="lead">One key, three questions about a company. Everything stands on this page. For programs there is <a href="/openapi.json">openapi.json</a>, for coding agents <a href="/SKILL.md">SKILL.md</a>.</p>
+<ul class="lines">
+${NAMES.map((k) => html`<li><h2><a href="#${k}">${WORDS[k].asks}</a></h2><p><code>GET /v1/${k}</code></p><p class="fine">${n.price[k]}</p></li>`)}
+</ul>
 </div>
 </section>
-<div class="paper">
-<div class="wrap docs">
+<div class="w docs">
 <nav class="toc" aria-label="On this page"><ul>
 <li><a href="#ask">Ask</a></li>${NAMES.map((k) => html`<li><a href="#${k}">${WORDS[k].api}</a></li>`)}<li><a href="#answer">In every answer</a></li><li><a href="#key">Get a key</a></li><li><a href="#agents">Agents and MCP</a></li><li><a href="#price">Price</a></li><li><a href="#own-search">Own search key</a></li><li><a href="#twice">Asking twice</a></li><li><a href="#limits">Limits</a></li><li><a href="#errors">Errors</a></li><li><a href="#account">Your account</a></li><li><a href="#own">Run it yourself</a></li>
 </ul></nav>
 <article class="prose">
 <h2 id="ask">Ask</h2>
 <p>Pick a question, then a language or an agent. Put your key in the place of YOUR_KEY.</p>
-${ways(o)}
-<p>Or send JSON with a POST to the same address:</p>
+${band(0, ways(o), html`<p>Or send JSON with a POST to the same address:</p>
 ${terminal("Ask with a JSON body", html`curl "${o}/v1/who" \\
   -H "Authorization: Bearer YOUR_KEY" \\
-  -d '{"website": "acme.com", "company": "Acme Pumps", "country": "US"}'`)}
+  -d '{"website": "acme.com", "company": "Acme Pumps", "country": "US"}'`)}`)}
 <p>An answer takes 2 to 30 seconds, so give your program a time limit of two minutes. We always look at the main website: <code>shop.acme.com/about</code> becomes <code>acme.com</code>. Add <code>fresh=1</code> if you do not want an answer from memory.</p>
 
-${NAMES.map((k) => html`<h2 id="${k}">${WORDS[k].api}</h2>
+${NAMES.map((k, i) => html`<h2 id="${k}">${WORDS[k].api}</h2>
 <p>${WORDS[k].asks} <code>GET /v1/${k}</code> costs ${n.price[k]} when ${WORDS[k].paidWhen}, otherwise nothing.</p>
 <h3>You send</h3>
 ${rows(ASKS[k])}
 <h3>You get</h3>
-${terminal(`A real answer of the ${WORDS[k].api}`, json(readable(real(c.env, k))))}
-<p class="small">A real answer of 29 December 2026, a little shortened. The price, the credit and the request_id stand in for yours.</p>
+${band(i + 1, terminal(`A real answer of the ${WORDS[k].api}`, json(readable(real(c.env, k)))), html`<p class="fine">A real answer of 29 December 2026, a little shortened. The price, the credit and the request_id stand in for yours.</p>`)}
 ${SAYS[k]}
 `)}
 <h2 id="answer">In every answer</h2>
@@ -153,13 +154,13 @@ ${rows(COMMON)}
 
 <h2 id="key">Get a key</h2>
 <p>The easy way is <a href="/start">the start page</a>. From a terminal it takes two calls:</p>
-${terminal("Sign up from a terminal", html`curl ${o}/v1/signup -d '{"email": "you@example.com"}'
-curl ${o}/v1/signup/verify -d '{"email": "you@example.com", "code": "123456"}'`)}
+${band(4, terminal("Sign up from a terminal", html`curl ${o}/v1/signup -d '{"email": "you@example.com"}'
+curl ${o}/v1/signup/verify -d '{"email": "you@example.com", "code": "123456"}'`))}
 <p>The code works for ${RULES.codeMinutes} minutes. The key is shown once, because we keep only a scrambled copy. Lost it? Do the same again and you get a new one. The old one keeps working until you delete it.</p>
 
 <h2 id="agents">Agents and MCP</h2>
 <p>Paste this into Claude Code, Codex, Cursor or any other agent:</p>
-${forAgent(o)}
+${band(5, forAgent(o))}
 <p>Or add the MCP server yourself. It stands at <code>${o}/mcp</code>, takes the same key and costs the same. The lines for Claude Code, Codex and Cursor are <a href="#ask">further up</a>. It has three tools:</p>
 ${rows(NAMES.map((k) => [WORDS[k].tool, WORDS[k].asks]))}
 
@@ -176,7 +177,7 @@ ${n.packs.length > 0 && html`<p>After that you buy credit when you need it, <a h
 <h2 id="own-search">Your own search key</h2>
 <p>With a key of your own for a web search an answer costs ${n.ownPrice}, and you do not depend on the pot for free searches. The search service charges you for the searches. If the company's own website was enough and your key was not used, the answer costs the usual price.</p>
 <p>We use the key for this one question. We do not store it, do not log it, and give the answer to nobody else. If the service does not accept it, you get <code>search_key_refused</code> and pay nothing.</p>
-${ownSearch(c)}
+${band(0.5, ownSearch(c))}
 <p>The first header takes the name of the search service in small letters. If yours is not among those that work, the error lists them.</p>
 
 <h2 id="twice">Asking twice without paying twice</h2>
@@ -187,7 +188,7 @@ ${ownSearch(c)}
 
 <h2 id="errors">Errors</h2>
 <p>All errors look like this. <code>error</code> never changes, <code>message</code> may.</p>
-${terminal("An error", html`{ "error": "slow_down", "message": "At most 30 questions a minute for each key.", "docs": "${o}/docs#error-slow_down" }`)}
+${band(1.5, terminal("An error", json(readable({ error: "slow_down", message: "At most 30 questions a minute for each key.", docs: `${o}/docs#error-slow_down` }))))}
 <dl class="fields">${ERRORS.map(([status, name, what]) => html`<div id="error-${name}"><dt><code>${status} ${name}</code></dt><dd>${what}</dd></div>`)}</dl>
 
 <h2 id="account">Your account</h2>
@@ -205,7 +206,6 @@ ${terminal("An error", html`{ "error": "slow_down", "message": "At most 30 quest
 <h2 id="own">Run it yourself</h2>
 <p>Everything is <a href="${c.env.REPO_URL}">on GitHub</a> under the MIT licence: the finder in Python, which also works alone on your computer, and this API for Cloudflare.</p>
 </article>
-</div>
 </div>`,
   });
 }
