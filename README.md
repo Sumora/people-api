@@ -1,8 +1,21 @@
-# Sumora Free API
+# People API
 
-[![basecamp.com is typed in and the name of who runs it appears with its proof; then trysumora.com, and companies appear that may need what it sells](live.webp)](https://trysumora.com/people-api)
+**Give it a company's website. It tells you who runs it, what it does, what happened there lately and who may buy from it. Every answer links the page it came from.**
 
-Give it a company's website. It answers four questions, and each answer comes with the page that proves it. [Try it on the page](https://trysumora.com/people-api), without an account. (The film shows answers from the copy; a new website takes about ten seconds.)
+Open source, MIT. [Try it now, no account](https://trysumora.com/people-api) · [Docs](https://freeapi.trysumora.com/docs) · [How it was tested](https://trysumora.com/benchmark)
+
+![vercel.com, four questions, four real answers with their pages](.github/images/four-questions.png)
+
+```sh
+npx sumora login            # a key by e-mail: 200 answers free, no card
+npx sumora who vercel.com   # Guillermo Rauch, CEO, https://vercel.com/
+```
+
+In Claude, ChatGPT, Cursor, VS Code or Codex add `https://freeapi.trysumora.com/mcp` and sign in. Or [run all of it yourself](#run-it-yourself) and pay us nothing.
+
+**Same question, 79 companies: we named the right person 49 times, Treg 24, Monid 17.** Our own test, with [every vote public](https://github.com/Sumora/whorunsit-benchmark) and [where we lose](#how-good-is-it).
+
+## The four questions
 
 | Question | Ask | You get |
 | - | - | - |
@@ -13,7 +26,9 @@ Give it a company's website. It answers four questions, and each answer comes wi
 
 Everything is here: the code that finds, the whole service around it (accounts, keys, credit, payments, limits, MCP), the tests, and [the comparison with others](https://trysumora.com/benchmark). Only our own secret keys are not. MIT licence: you may run it for others too.
 
-**Use ours:** [freeapi.trysumora.com](https://freeapi.trysumora.com). A key takes a minute, comes with $1 of credit and needs no card. An answer costs half a cent (buyers: each company), so that is 200 answers. When nothing is found, you pay nothing.
+### Use ours
+
+[freeapi.trysumora.com](https://freeapi.trysumora.com). A key takes a minute, comes with $1 of credit and needs no card. An answer costs half a cent (buyers: each company), so that is 200 answers. When nothing is found, you pay nothing.
 
 ```sh
 curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorization: Bearer YOUR_KEY"
@@ -34,7 +49,9 @@ curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorizat
 
 **For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)). An app that starts MCP servers itself takes `npx -y sumora mcp` or `uvx sumora mcp`. Claude Code can also take it as a [plugin](plugin): `/plugin marketplace add Sumora/people-api`, then `/plugin install sumora-free-api@sumora`.
 
-**Run it yourself**, with your own keys ([which ones](finder#keys)):
+### Run it yourself
+
+With your own keys ([which ones](finder#keys)):
 
 ```sh
 pip install sumora-finder
@@ -47,7 +64,9 @@ sumora-finder          # the same as an MCP server on your computer
 
 ## How good is it?
 
-We asked our People question, Treg and Monid about the same 79 companies, drawn by lot, and let readers who did not know whose answer they saw look every name up.
+We asked our People question, Treg and Monid about the same 79 companies, drawn by lot, and let AI readers who did not know whose answer they saw look every name up.
+
+![Right names out of 79, against what one right name costs](.github/images/test.png)
 
 | | right | wrong | undecided | nobody named |
 | - | - | - | - | - |
