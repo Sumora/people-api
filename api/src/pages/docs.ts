@@ -187,6 +187,14 @@ ${terminal("The address of the MCP server", `${o}/mcp`)}
 ${rows(NAMES.map((k) => [WORDS[k].tool, WORDS[k].asks]))}
 <p>Or let your agent do it. Paste this:</p>
 ${forAgent(o)}
+<h3 id="packages">As a program on your computer</h3>
+<p>Some apps cannot connect to an address and start a program instead. For these there is a package, on <a href="https://www.npmjs.com/package/sumora">npm</a> and on <a href="https://pypi.org/project/sumora/">PyPI</a>. Get your key once with <code>npx sumora login</code> or <code>uvx sumora login</code>, then add this:</p>
+${terminal("The MCP server as a program, with Node.js", `{
+  "mcpServers": {
+    "sumora": { "command": "npx", "args": ["-y", "sumora", "mcp"] }
+  }
+}`)}
+<p>With Python the command is <code>uvx</code> and the args are <code>["sumora", "mcp"]</code>. The same package works in your code and in a terminal: <code>npx sumora who acme.com</code>.</p>
 <h3 id="with-key">With a key</h3>
 <p>For a server or a script, where nobody can sign in, send your key instead.</p>
 ${withKey(o)}
@@ -231,7 +239,7 @@ ${terminal("An error", json(readable({ error: "slow_down", message: "At most 30 
 <p>Somebody does not want to be shown? <a href="/remove">Leave me out</a>, or <code>POST /v1/remove</code> with <code>website</code>, <code>name</code>, <code>email</code> and <code>note</code>.</p>
 
 <h2 id="own">Run it yourself</h2>
-<p>Everything is <a href="${c.env.REPO_URL}">on GitHub</a> under the MIT licence: the finder in Python, which also works alone on your computer, and this API for Cloudflare.</p>
+<p>Everything is <a href="${c.env.REPO_URL}">on GitHub</a> under the MIT licence: the finder in Python, which also works alone on your computer, and this API for Cloudflare. <code>pip install sumora-finder</code> brings the finder and its own MCP server. It takes your own keys for a model and a web search, and no account with us.</p>
 </article>
 </div>`,
   });

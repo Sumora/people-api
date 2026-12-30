@@ -25,3 +25,19 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+  packages:
+    runs-on: "${{ matrix.os }}"
+    strategy: { matrix: { os: [ubuntu-latest, windows-latest] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node --test
+        working-directory: packages/js
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - run: pip install . pytest ruff
+        working-directory: packages/python
+      - run: ruff check . && ruff format --check . && pytest -q
+        shell: bash
+        working-directory: packages/python

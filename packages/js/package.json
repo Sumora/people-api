@@ -1,0 +1,19 @@
+{
+  "name": "sumora",
+  "version": "0.1.0",
+  "description": "Who runs a company, what it is, what happened there lately, and who could buy from you. With the page that proves it. Client, command line and MCP server.",
+  "keywords": ["mcp", "mcp-server", "modelcontextprotocol", "company-data", "enrichment", "people-search", "lead-generation", "sumora"],
+  "homepage": "https://trysumora.com/people-api",
+  "repository": { "type": "git", "url": "git+https://github.com/Sumora/people-api.git", "directory": "packages/js" },
+  "bugs": "https://github.com/Sumora/people-api/issues",
+  "license": "MIT",
+  "author": "Sumora (https://trysumora.com)",
+  "mcpName": "com.trysumora/free-api",
+  "type": "module",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" } },
+  "types": "./index.d.ts",
+  "bin": { "sumora": "cli.js" },
+  "files": ["index.js", "index.d.ts", "cli.js", "mcp.js"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}

@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sumora"
+dynamic = ["version"]
+description = "Who runs a company, what it is, what happened there lately, and who could buy from you. With the page that proves it. Client, command line and MCP server."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Sumora" }]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["mcp", "mcp-server", "company-data", "enrichment", "people-search", "lead-generation", "sumora"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://trysumora.com/people-api"
+Documentation = "https://freeapi.trysumora.com/docs"
+Repository = "https://github.com/Sumora/people-api"
+Issues = "https://github.com/Sumora/people-api/issues"
+
+[project.scripts]
+sumora = "sumora.cli:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.hatch.version]
+path = "src/sumora/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sumora"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]

@@ -3,7 +3,7 @@
 A company's website goes in, an answer with its proof comes out. Python 3.11 or newer, one dependency.
 
 ```sh
-pip install "people-finder @ git+https://github.com/Sumora/people-api#subdirectory=finder"
+pip install sumora-finder
 export GEMINI_API_KEY=...        # free at aistudio.google.com
 export LINKUP_API_KEY=...        # a web search; others are in search.py
 people-finder acme.com
@@ -62,7 +62,25 @@ The registers: [openFDA](https://open.fda.gov), [ClinicalTrials.gov](https://cli
 
 ## Over HTTP
 
-`people-finder --serve 8080` answers `POST /find`, `/company`, `/signals` and `/buyers`, and `/seller` and `/collect` for whoever keeps a pool of events, as [our API](../api/src/events.ts) does. There are no accounts and no limits, so put something in front before you open it to the internet. `Dockerfile` makes an image of it.
+`people-finder --serve 8080` answers `POST /find`, `/company`, `/signals` and `/buyers`, and `/seller` and `/collect` for whoever keeps a pool of events, as [our API](https://github.com/Sumora/people-api/blob/main/api/src/events.ts) does. There are no accounts and no limits, so put something in front before you open it to the internet. `Dockerfile` makes an image of it.
+
+## In Claude, Cursor and other MCP apps
+
+`sumora-finder` is an MCP server that runs on your computer, with your own keys and no account:
+
+```json
+{
+  "mcpServers": {
+    "sumora-finder": {
+      "command": "uvx",
+      "args": ["sumora-finder"],
+      "env": { "GEMINI_API_KEY": "...", "LINKUP_API_KEY": "..." }
+    }
+  }
+}
+```
+
+It has the tools `find_person`, `find_company` and `find_signals`. With `EVENTS_FILE` set to the full path of a pool that `buyer-finder --collect` has filled there is `find_buyers` too. If you would rather not bring keys, [`sumora`](https://pypi.org/project/sumora/) asks our hosted API instead.
 
 ## Change it
 
