@@ -49,6 +49,8 @@ curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorizat
 
 **For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)). An app that starts MCP servers itself takes `npx -y sumora mcp` or `uvx sumora mcp`. Claude Code can also take it as a [plugin](plugin): `/plugin marketplace add Sumora/people-api`, then `/plugin install sumora-free-api@sumora`.
 
+Want to see the tools before you add them? They are on Glama: [the hosted address with its four tools](https://glama.ai/mcp/connectors/com.trysumora/free-api) and [the server you run yourself](https://glama.ai/mcp/servers/Sumora/people-api).
+
 ### Run it yourself
 
 With your own keys ([which ones](finder#keys)):
