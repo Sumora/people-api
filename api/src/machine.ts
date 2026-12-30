@@ -22,6 +22,7 @@ Nothing found is free, and so is every error. When your own web search key paid 
 1. If you can add MCP servers, add ${o}/mcp (streamable HTTP). Your user signs in in the browser (OAuth), no key is needed. It has four tools: ${NAMES.map((k) => WORDS[k].tool).join(", ")}. For example:
    claude mcp add --transport http sumora ${o}/mcp    (then your user types /mcp, picks sumora and signs in)
    codex mcp add sumora --url ${o}/mcp    (it opens the sign-in page; if not: codex mcp login sumora)
+   An app that can only start programs: command "npx", args ["-y", "sumora", "mcp"], or command "uvx", args ["sumora", "mcp"]. Your user runs "npx sumora login" once before.
    Where nobody can sign in, send the header "Authorization: Bearer <key>" instead.
 2. If you cannot, save ${o}/SKILL.md as a skill, or call the addresses above with the header "Authorization: Bearer <key>". Steps 3 to 5 are only for this way.
 3. The key: a person gets one at ${o}/start with an e-mail address and a code. You can also do it for them: POST ${o}/v1/signup with {"email": "..."}, ask them for the six digits they got by mail, then POST ${o}/v1/signup/verify with {"email": "...", "code": "..."}. Ask before you use their address.
