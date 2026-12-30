@@ -106,6 +106,8 @@ npx wrangler secret put FINDER_ENV_LINKUP_API_KEY -c wrangler.prod.jsonc   # or 
 
 A container that is already running keeps its old secrets until it sleeps (10 minutes without a question) or until the next deploy.
 
+Two vars make questions faster. `"FINDER_NEAR": "enam"` (or `wnam`, `weur`, ...) keeps the objects that look after the containers in the region where the containers run; without it they stay for ever where the first question came from. `"FINDER_AWAKE": "1"` keeps the first container awake, so that nobody waits for its start; it costs the memory and disk of one container around the clock, and new secrets then need a deploy.
+
 ## 4. Sell credit (optional)
 
 Without this step nothing is for sale and the pages do not speak of buying.

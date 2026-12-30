@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Env } from "../src/env";
+import { runCron } from "../src/cron";
 import { Finder, sayTo } from "../src/finder";
 import { ANN, env } from "./help";
 
@@ -14,6 +15,7 @@ function made(o: { starts?: boolean; seconds?: () => Promise<void> } = {}) {
     asking: 0,
     seenOpen: false,
     getState: async () => ({ status }),
+    renewActivityTimeout: () => trips.push("stay awake"),
     startAndWaitForPorts: async () => {
       trips.push("knock");
       if (o.starts === false) throw new Error("no container");
@@ -87,6 +89,18 @@ describe("the containers of the finder", () => {
     expect(await ask(two(dead[0].f, dead[1].f).e)).toMatchObject({ asked: false, status: 503 });
     expect(dead.map((d) => d.trips)).toEqual([["knock"], ["knock"]]);
     expect([a.f.asking, dead[0].f.asking]).toEqual([0, 0]);
+  });
+
+  it("stay awake only when the setting says so, and only the first one", async () => {
+    const [a, b] = [made(), made({ starts: false })];
+    const { e } = two(a.f, b.f, "enam");
+    await runCron(e, "*/5 * * * *");
+    expect(a.trips).toEqual([]);
+    await runCron({ ...e, FINDER_AWAKE: "1" }, "10 * * * *");
+    expect(a.trips).toEqual([]);
+    await runCron({ ...e, FINDER_AWAKE: "1" }, "*/5 * * * *");
+    expect([a.trips, b.trips]).toEqual([["knock", "stay awake"], []]);
+    await runCron({ ...two(b.f, a.f).e, FINDER_AWAKE: "1" }, "*/5 * * * *"); // one that does not start stops nothing
   });
 
   it("do not ask a second time when the question had begun", async () => {

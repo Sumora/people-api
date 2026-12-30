@@ -17,6 +17,8 @@ export interface Env {
   FINDER_URL?: string;
   /** Where the finder's containers are looked after, best where they run: "enam", "weur", ... Empty: where the first question came from. */
   FINDER_NEAR?: string;
+  /** "1": the first container never sleeps. Costs its memory and disk around the clock. */
+  FINDER_AWAKE?: string;
   /** Secrets */
   HASH_SALT?: string;
   FINDER_SECRET?: string;

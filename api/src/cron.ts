@@ -1,5 +1,6 @@
 import { DAY, RULES, type Env } from "./env";
 import { collect } from "./events";
+import { keepAwake } from "./finder";
 import { sendRemovalList } from "./leftout";
 import { releaseStuck } from "./money";
 
@@ -8,7 +9,7 @@ const OFTEN = "*/5 * * * *";
 /** Every 5 minutes: give back stuck reservations, and one piece of work for the pool of events. At every other time in the config, once an hour: delete what is old. */
 export async function runCron(env: Env, cron: string): Promise<void> {
   await releaseStuck(env);
-  if (cron === OFTEN) return collect(env);
+  if (cron === OFTEN) return void (await Promise.all([keepAwake(env), collect(env)]));
   await forget(env);
   await sendRemovalList(env);
 }

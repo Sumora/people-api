@@ -70,17 +70,27 @@ export class Finder extends Container<Env> {
       const open = this.seenOpen && this.ctx.container?.running === true && (await this.getState()).status === "healthy";
       if (!open) {
         try {
-          await this.startAndWaitForPorts({ ports: 8080, cancellationOptions: { portReadyTimeoutMS: 45_000 } });
+          await this.start8080();
         } catch {
           return { asked: false, status: 503, text: "" };
         }
-        this.seenOpen = true;
       }
       const res = await this.containerFetch(`http://finder${path}`, request(body, internal), 8080);
       return { asked: true, status: res.status, text: await res.text() };
     } finally {
       this.asking--;
     }
+  }
+
+  private async start8080(): Promise<void> {
+    await this.startAndWaitForPorts({ ports: 8080, cancellationOptions: { portReadyTimeoutMS: 45_000 } });
+    this.seenOpen = true;
+  }
+
+  /** Starts it when it sleeps, and puts off its next sleep. */
+  async stayAwake(): Promise<void> {
+    await this.start8080();
+    this.renewActivityTimeout();
   }
 }
 
@@ -106,9 +116,7 @@ async function send(env: Env, path: string, body: string): Promise<Reply> {
  * helps out when the first is full, or does not start.
  */
 async function askContainers(env: Env, finder: NonNullable<Env["FINDER"]>, path: string, body: string, internal: string): Promise<Reply> {
-  // An object stays for ever where it was first asked for. So the place is in the name: another place, other objects.
-  const near = env.FINDER_NEAR as DurableObjectLocationHint | undefined;
-  const both = ["0", "1"].map((n) => finder.get(finder.idFromName(near ? `${near}-${n}` : `instance-${n}`), near && { locationHint: near }));
+  const both = [container(env, finder, 0), container(env, finder, 1)];
   const shut = new Set<unknown>();
   // Up to its share, then up to what a container takes at once, and then it has to wait there for a place.
   for (const most of [SHARE, FULL, Infinity]) {
@@ -120,6 +128,18 @@ async function askContainers(env: Env, finder: NonNullable<Env["FINDER"]>, path:
     }
   }
   return { asked: false, status: 503, text: "" };
+}
+
+/** An object stays for ever where it was first asked for. So the place is in the name: another place, other objects. */
+function container(env: Env, finder: NonNullable<Env["FINDER"]>, n: number) {
+  const near = env.FINDER_NEAR as DurableObjectLocationHint | undefined;
+  return finder.get(finder.idFromName(near ? `${near}-${n}` : `instance-${n}`), near && { locationHint: near });
+}
+
+/** For the cron, every 5 minutes: with FINDER_AWAKE="1" the first container never sleeps, so nobody waits for its start. */
+export async function keepAwake(env: Env): Promise<void> {
+  if (env.FINDER_AWAKE !== "1" || !env.FINDER || env.FINDER_URL) return;
+  await container(env, env.FINDER, 0).stayAwake().catch(() => console.error("the first container did not start"));
 }
 
 /** What the finder said, not yet read as an answer. null = it did not answer in time, or not at all. */
