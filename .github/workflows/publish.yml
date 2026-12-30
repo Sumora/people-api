@@ -7,7 +7,7 @@ jobs:
   pypi:
     if: ${{ !startsWith(github.ref_name, 'js-') }}
     runs-on: ubuntu-latest
-    environment: pypi
+    environment: ${{ startsWith(github.ref_name, 'finder-') && 'pypi-finder' || 'pypi' }}   # PyPI wants another one for each package
     permissions: { contents: read, id-token: write }
     env:
       FOLDER: ${{ startsWith(github.ref_name, 'finder-') && 'finder' || 'packages/python' }}
