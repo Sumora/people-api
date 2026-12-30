@@ -24,6 +24,7 @@ from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from . import site
 from .finder import NotAWebsite
 from .search import KeyRefused, Search
 
@@ -50,6 +51,7 @@ def serve(finders: Mapping[str, Any], port: int, host: str | None = None) -> Non
         handler(finders, os.environ.get("INTERNAL_SECRET", ""), int(os.environ.get("AT_ONCE", "12"))),
     )
     server.daemon_threads = True
+    site.SHARED_SECONDS = 120.0
     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
     _log.info("listening on port %s, answering %s", port, ", ".join(finders))
     server.serve_forever()
@@ -70,6 +72,8 @@ def _question(address: str, body: bytes, ours: Search | None = None) -> tuple[st
     if own is not None and not isinstance(own, dict):
         raise ValueError("search needs a provider and a key")
     search = Search(str(own.get("provider", "")), str(own.get("key", "")), strict=True) if own else None
+    if asked.get("fresh") is True:  # look again
+        site.forget()
     if not search and ours and asked.get("paid") is True:
         search = ours.copy(paid=True)
     return asked["website"], {**more, "search": search, "use_search": bool(search or asked.get("pool", True))}

@@ -238,6 +238,8 @@ describe("kept answers", () => {
     expect(fakes.asked).toHaveLength(2);
     expect((await ask(key, "acme.com&country=DE")).body.cached).toBe(false);
     expect((await ask(key, "acme.com&fresh=1")).body.cached).toBe(false);
+    // The finder is told to look again only when somebody asked for that.
+    expect(fakes.asked.map((a) => a.fresh)).toEqual([undefined, undefined, undefined, true]);
     later(4 * 86_400_000);
     fakes.asked = [];
     await ask(key, "b.com");

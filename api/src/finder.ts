@@ -9,6 +9,8 @@ export interface FinderAsk {
   search?: { provider: string; key: string };
   pool: boolean;
   paid?: boolean;
+  /** Look again: pages that the finder read a moment ago for another question do not count. */
+  fresh?: boolean;
   [field: string]: unknown;
 }
 

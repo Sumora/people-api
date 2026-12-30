@@ -340,8 +340,8 @@ describe("a question and the pool", () => {
     await askFor("buyers", key, "acme.com&fresh=1");
     await askFor("buyers", key, "acme.com&fresh=1");
     expect(fakes.paths.slice(3)).toEqual(["/seller", "/buyers", "/buyers"]);
-    // The finder knows no such word.
-    expect(fakes.asked.some((a) => "fresh" in a)).toBe(false);
+    // The finder hears of it, so that it reads the pages again too.
+    expect(fakes.asked.map((a) => a.fresh)).toEqual([undefined, undefined, undefined, true, true, true]);
     // A website that is shut today was read before, and that is still good.
     await env.DB.prepare("UPDATE sellers SET read_at = read_at - 25 * 3600000").run();
     fakes.finder = (_, path) => (path === "/seller" ? { ...SELLER, kept: null, why: "your website cannot be read" } : BUYERS);

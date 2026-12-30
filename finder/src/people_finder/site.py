@@ -9,6 +9,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import cache
+from sys import getsizeof
+from typing import Any
 from urllib.parse import urljoin
 
 from whorunsit import evidence, pages, reading, registers, web
@@ -25,6 +27,9 @@ reading.AN_OLD_ARTICLE = timedelta(days=1_100)
 web.HOSTS_KEPT, web.ROBOTS_BYTES, web.PAGE_BYTES = 300, 60_000, 1_500_000
 # Each question has a reader of its own, and each reader read the list of trusted certificates anew: more work for the processor than many a page.
 web._trusted = cache(web._trusted)
+SHARED_SECONDS = 0.0  # so long a page that was read serves other questions too; the server switches it on
+SHARED_BYTES = 60_000_000  # of memory for all such pages together
+SHARED_WAIT = 3.0  # nobody waits longer than this for a page that another question is reading: it may be stuck
 QUICK_PAGES = 3  # beside the front page, while the first search runs
 MOST_PAGES = 13  # of one website
 MOST_LETTERS = 6_500  # of it that go into one question
@@ -54,6 +59,60 @@ class Front:
     landed: str = ""
 
 
+class _Shared:
+    """Pages that were read a moment ago, for all questions. Whoever wants to know everything about a company asks two or three of them at once, and each
+    read the same pages again and stood behind the others in the pause that every website gets."""
+
+    def __init__(self) -> None:
+        self._kept: dict[str, list[Any]] = {}  # address -> [its lock, the page, until when, how many bytes]
+        self._bytes, self._lock = 0, threading.Lock()
+
+    def get(self, url: str, read: Callable[[str], Page]) -> Page:
+        with self._lock:
+            mine = self._kept.setdefault(url, [threading.Lock(), None, 0.0, 0])
+        if not mine[0].acquire(timeout=SHARED_WAIT):
+            return read(url)
+        try:
+            if mine[1] is None or mine[2] < time.monotonic():
+                page = read(url)
+                # Why there is no page can be the matter of one question alone: its time was over. The next one tries for itself.
+                self._keep(url, mine, page if page.text and getsizeof(page.text) <= SHARED_BYTES // 10 else None)
+                return page
+            return mine[1]
+        finally:
+            mine[0].release()
+
+    def _keep(self, url: str, mine: list[Any], page: Page | None) -> None:
+        with self._lock:
+            if self._kept.get(url) is not mine:
+                return  # made room for others while we were reading
+            now, size = (
+                time.monotonic(),
+                getsizeof(page.text) if page else 0,
+            )  # one emoji makes a page four times as big
+            self._bytes += size - mine[3]
+            mine[1:] = [page, now + SHARED_SECONDS, size]
+            for other in list(self._kept):  # the oldest first
+                its = self._kept[other]
+                if its is mine or its[0].locked():
+                    continue
+                if its[2] >= now and self._bytes <= SHARED_BYTES:
+                    break
+                self._bytes -= its[3]
+                del self._kept[other]
+            self._kept[url] = self._kept.pop(url)
+
+    def forget(self) -> None:
+        """Somebody wants to look again. What is being read right now goes to those who wait for it, and is not kept."""
+        with self._lock:
+            self._kept.clear()
+            self._bytes = 0
+
+
+_SHARED = _Shared()
+forget = _SHARED.forget
+
+
 class Memory:
     """Nobody is asked for one page twice within a question."""
 
@@ -65,7 +124,7 @@ class Memory:
             mine = self._kept.setdefault(url, [threading.Lock(), None])
         with mine[0]:
             if mine[1] is None:
-                mine[1] = self._reader.get(url)
+                mine[1] = _SHARED.get(url, self._reader.get) if SHARED_SECONDS else self._reader.get(url)
             return mine[1]
 
 

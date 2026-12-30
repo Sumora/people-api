@@ -14,6 +14,7 @@ export interface FinderCall {
   search?: { provider: string; key: string };
   days?: number;
   pool: boolean;
+  fresh?: boolean;
 }
 export type Path = "/find" | "/company" | "/signals" | "/buyers" | "/seller" | "/collect";
 

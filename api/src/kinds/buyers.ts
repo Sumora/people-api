@@ -74,7 +74,7 @@ export const buyers: Kind<Buyers> = {
     let isNew = kept === null;
     let first: Said | null = null;
     if (!kept) {
-      first = await sayTo(env, "/seller", JSON.stringify({ website, pool: ask.pool, search: ask.search }));
+      first = await sayTo(env, "/seller", JSON.stringify({ website, pool: ask.pool, search: ask.search, ...(fresh && { fresh: true }) }));
       kept = first?.status === 200 ? object(first.body.kept) : null;
       // A website that is shut today, but was read before.
       if (fresh && first?.status === 200 && !kept?.selling && (kept = await sellerOf(env, website))) isNew = false;
