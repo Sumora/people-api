@@ -1,4 +1,4 @@
-import { Container, getRandom } from "@cloudflare/containers";
+import { Container } from "@cloudflare/containers";
 import { RULES, secret, type Env } from "./env";
 import type { Kind } from "./kinds/kind";
 import { object, type Raw } from "./tidy";
@@ -35,6 +35,11 @@ interface Reply {
   text: string;
 }
 
+/** So many questions share the first container's small processor before the second one gets the next. */
+const SHARE = 3;
+/** So many it takes at once: AT_ONCE in the finder's server.py. */
+const FULL = 12;
+
 /** The container with the Python finder. The same class is the Durable Object that looks after it. */
 export class Finder extends Container<Env> {
   override defaultPort = 8080;
@@ -51,14 +56,31 @@ export class Finder extends Container<Env> {
     this.envVars = forFinder;
   }
 
-  async ask(path: string, body: string, internal: string): Promise<Reply> {
+  /** Questions that are with this container right now. */
+  private asking = 0;
+  /** This object has seen its door open, and hears when the container stops. */
+  private seenOpen = false;
+
+  /** Null: `most` questions are here already, and this one was not begun. */
+  async ask(path: string, body: string, internal: string, most = Infinity): Promise<Reply | null> {
+    if (this.asking >= most) return null;
+    this.asking++;
     try {
-      await this.startAndWaitForPorts({ ports: 8080, cancellationOptions: { portReadyTimeoutMS: 45_000 } });
-    } catch {
-      return { asked: false, status: 503, text: "" };
+      // Knocking first is another journey to the container for every question, so only when it may be shut.
+      const open = this.seenOpen && this.ctx.container?.running === true && (await this.getState()).status === "healthy";
+      if (!open) {
+        try {
+          await this.startAndWaitForPorts({ ports: 8080, cancellationOptions: { portReadyTimeoutMS: 45_000 } });
+        } catch {
+          return { asked: false, status: 503, text: "" };
+        }
+        this.seenOpen = true;
+      }
+      const res = await this.containerFetch(`http://finder${path}`, request(body, internal), 8080);
+      return { asked: true, status: res.status, text: await res.text() };
+    } finally {
+      this.asking--;
     }
-    const res = await this.containerFetch(`http://finder${path}`, request(body, internal), 8080);
-    return { asked: true, status: res.status, text: await res.text() };
   }
 }
 
@@ -75,8 +97,29 @@ async function send(env: Env, path: string, body: string): Promise<Reply> {
     return { asked: true, status: res.status, text: await res.text() };
   }
   if (!env.FINDER) throw new Error("neither FINDER nor FINDER_URL is set");
-  const one = await getRandom(env.FINDER, 2);
-  return one.ask(path, body, internal);
+  return askContainers(env, env.FINDER, path, body, internal);
+}
+
+/**
+ * The first container gets every question as long as it has room, so it stays awake: by chance between two,
+ * each of them sleeps now and then, and who meets a sleeping one waits until it has started. The second one
+ * helps out when the first is full, or does not start.
+ */
+async function askContainers(env: Env, finder: NonNullable<Env["FINDER"]>, path: string, body: string, internal: string): Promise<Reply> {
+  // An object stays for ever where it was first asked for. So the place is in the name: another place, other objects.
+  const near = env.FINDER_NEAR as DurableObjectLocationHint | undefined;
+  const both = ["0", "1"].map((n) => finder.get(finder.idFromName(near ? `${near}-${n}` : `instance-${n}`), near && { locationHint: near }));
+  const shut = new Set<unknown>();
+  // Up to its share, then up to what a container takes at once, and then it has to wait there for a place.
+  for (const most of [SHARE, FULL, Infinity]) {
+    for (const one of both) {
+      if (shut.has(one)) continue;
+      const reply = await one.ask(path, body, internal, most);
+      if (reply?.asked) return reply;
+      if (reply) shut.add(one);
+    }
+  }
+  return { asked: false, status: 503, text: "" };
 }
 
 /** What the finder said, not yet read as an answer. null = it did not answer in time, or not at all. */

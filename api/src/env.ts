@@ -15,6 +15,8 @@ export interface Env {
   FINDER?: DurableObjectNamespace<Finder>;
   /** Local work and self-hosting without containers: ask this address instead. */
   FINDER_URL?: string;
+  /** Where the finder's containers are looked after, best where they run: "enam", "weur", ... Empty: where the first question came from. */
+  FINDER_NEAR?: string;
   /** Secrets */
   HASH_SALT?: string;
   FINDER_SECRET?: string;
