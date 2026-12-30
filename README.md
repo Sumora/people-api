@@ -30,14 +30,17 @@ curl "https://freeapi.trysumora.com/v1/who?website=trysumora.com" -H "Authorizat
 }
 ```
 
-**For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)). Claude Code can also take it as a [plugin](plugin): `/plugin marketplace add Sumora/people-api`, then `/plugin install sumora-free-api@sumora`.
+**In your code or terminal:** `npm install sumora` or `pip install sumora` ([JavaScript](packages/js), [Python](packages/python)). `npx sumora login`, then `npx sumora who acme.com`.
+
+**For an agent**, paste this: `Read https://freeapi.trysumora.com/llms.txt and set it up for me`. **In Claude, ChatGPT, Cursor, VS Code or Codex** add the MCP address `https://freeapi.trysumora.com/mcp` and sign in. You need no key ([how](https://freeapi.trysumora.com/docs#agents)). An app that starts MCP servers itself takes `npx -y sumora mcp` or `uvx sumora mcp`. Claude Code can also take it as a [plugin](plugin): `/plugin marketplace add Sumora/people-api`, then `/plugin install sumora-free-api@sumora`.
 
 **Run it yourself**, with your own keys ([which ones](finder#keys)):
 
 ```sh
-pip install "people-finder @ git+https://github.com/Sumora/people-api#subdirectory=finder"
+pip install sumora-finder
 export GEMINI_API_KEY=...  LINKUP_API_KEY=...
 people-finder acme.com
+sumora-finder          # the same as an MCP server on your computer
 ```
 
 [`finder/`](finder) works alone on your computer. [`api/`](api) is the hosted service around it: accounts, credit, limits, MCP.

@@ -140,7 +140,7 @@ def _google_cloud(account: str) -> tuple[str, Sign]:
         from google.auth.transport.requests import Request
         from google.oauth2.service_account import Credentials
     except ImportError:
-        raise ValueError("GOOGLE_SERVICE_ACCOUNT needs: pip install 'people-finder[vertex]'") from None
+        raise ValueError("GOOGLE_SERVICE_ACCOUNT needs: pip install 'sumora-finder[vertex]'") from None
     if not account.startswith("{"):
         with open(account, encoding="utf-8") as file:
             account = file.read()

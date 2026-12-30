@@ -1,7 +1,7 @@
 FROM python:3.13-slim
 RUN useradd --create-home finder
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 # The slim image comes without the compiled files of Python's own library, and "finder" may not write there: every start
 # would compile them again, on a small processor.

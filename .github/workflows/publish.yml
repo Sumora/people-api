@@ -1,0 +1,34 @@
+# A tag such as js-v0.1.0, python-v0.1.0 or finder-v0.1.0 publishes that package. There is no key anywhere: npm and PyPI trust this file.
+name: publish
+on:
+  push: { tags: ["js-v*", "python-v*", "finder-v*"] }
+permissions: { contents: read }
+jobs:
+  pypi:
+    if: ${{ !startsWith(github.ref_name, 'js-') }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions: { contents: read, id-token: write }
+    env:
+      FOLDER: ${{ startsWith(github.ref_name, 'finder-') && 'finder' || 'packages/python' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install build pytest "./$FOLDER" && (cd "$FOLDER" && pytest -q)
+      - run: python -m build --outdir dist "$FOLDER"
+      - run: ls dist && test -f "dist/$(ls dist | grep -- "-${GITHUB_REF_NAME##*-v}.tar.gz")"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+  npm:
+    if: ${{ startsWith(github.ref_name, 'js-') }}
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions: { contents: read, id-token: write }
+    defaults: { run: { working-directory: packages/js } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, registry-url: "https://registry.npmjs.org" }
+      - run: node --test
+      - run: test "$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME##*-v}"
+      - run: npm publish --access public
