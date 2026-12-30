@@ -5,7 +5,7 @@ import { Finder, sayTo } from "../src/finder";
 import { ANN, env } from "./help";
 
 /** A finder object without a real container: it counts how often it goes there. */
-function made(o: { starts?: boolean; seconds?: () => Promise<void> } = {}) {
+function made(o: { starts?: boolean; seconds?: () => Promise<void>; says?: () => Response } = {}) {
   const trips: string[] = [];
   const f = Object.create(Finder.prototype) as any;
   const container = { running: false };
@@ -25,7 +25,7 @@ function made(o: { starts?: boolean; seconds?: () => Promise<void> } = {}) {
     containerFetch: async (url: string) => {
       trips.push(new URL(url).pathname);
       await o.seconds?.();
-      return Response.json(ANN);
+      return o.says?.() ?? Response.json(ANN);
     },
   });
   return { f, trips, stop: () => (container.running = false), sick: () => (status = "running") };
@@ -101,6 +101,38 @@ describe("the containers of the finder", () => {
     await runCron({ ...e, FINDER_AWAKE: "1" }, "*/5 * * * *");
     expect([a.trips, b.trips]).toEqual([["knock", "stay awake"], []]);
     await runCron({ ...two(b.f, a.f).e, FINDER_AWAKE: "1" }, "*/5 * * * *"); // one that does not start stops nothing
+  });
+
+  it("stand in for one that is being replaced and has not begun with the question", async () => {
+    const leaving = '{"error": "leaving", "message": "this server is about to stop and has not begun with it", "cost_usd": 0, "model_usd": 0, "searches": 0}';
+    for (const [status, text] of [
+      [503, leaving],
+      [503, "There is no Container instance available at this time.\nThis is likely because"],
+      [500, "Failed to start container: Container did not start after 8000ms"],
+      [500, "Error proxying request to container: The container is not listening in the TCP address 10.0.0.1:8080"],
+    ] as const) {
+      const [a, b] = [made({ says: () => new Response(text, { status }) }), made()];
+      expect((await ask(two(a.f, b.f).e))?.body, text).toMatchObject({ name: "Ann Lee" });
+      expect([a.trips, b.trips], text).toEqual([["knock", "/find"], ["knock", "/find"]]);
+      const both = [made({ says: () => new Response(text, { status }) }), made({ says: () => new Response(text, { status }) })] as const;
+      expect(await ask(two(both[0].f, both[1].f).e), text).toMatchObject({ asked: false, status: 503 });
+      expect(both.map((one) => one.trips.length), text).toEqual([2, 2]);
+    }
+  });
+
+  it("do not stand in when it may have begun, or has an answer of its own", async () => {
+    for (const [status, text] of [
+      [500, "Container suddenly disconnected, try again"],
+      [500, "Error proxying request to container: internal error"],
+      [500, '{"error": "broken", "message": "the finder broke on this one"}'],
+      [503, '{"error": "busy", "message": "too many questions at once"}'],
+      [502, '{"trouble": "Failed to start container: "}'],
+      [200, '{"error": "leaving"}'],
+    ] as const) {
+      const [a, b] = [made({ says: () => new Response(text, { status }) }), made()];
+      expect(await ask(two(a.f, b.f).e), text).toMatchObject({ asked: true, status });
+      expect(b.trips, text).toEqual([]);
+    }
   });
 
   it("do not ask a second time when the question had begun", async () => {

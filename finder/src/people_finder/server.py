@@ -20,6 +20,7 @@ import logging
 import os
 import signal
 import threading
+import time
 from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -30,6 +31,7 @@ from .search import KeyRefused, Search
 
 MOST_BYTES = 10_000
 MOST_EVENTS_BYTES = 4_000_000  # where events of the pool are handed over
+LAST_SECONDS = 150.0  # so long a server that is told to stop waits for the questions it has begun: longer than the API waits for an answer
 _log = logging.getLogger("people_finder")
 
 
@@ -52,9 +54,36 @@ def serve(finders: Mapping[str, Any], port: int, host: str | None = None) -> Non
     )
     server.daemon_threads = True
     site.SHARED_SECONDS = 120.0
-    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=_finish, args=(server,)).start())
     _log.info("listening on port %s, answering %s", port, ", ".join(finders))
     server.serve_forever()
+
+
+def _finish(server: ThreadingHTTPServer) -> None:
+    """The server is to stop, because a newer one comes or nobody asks. What has begun is finished, and whoever comes now hears at once that this one is
+    leaving and the question was not begun, so that it can be asked elsewhere."""
+    work: _Work = server.RequestHandlerClass.work  # type: ignore[attr-defined]
+    work.leaving, ends = True, time.monotonic() + LAST_SECONDS
+    for close in (server.shutdown, server.server_close, None):  # who came while it closed gets an answer too
+        while work.running and time.monotonic() < ends:
+            time.sleep(0.05)
+        if close:
+            close()
+
+
+class _Work:
+    """How many questions are being worked on, and whether new ones are still taken."""
+
+    def __init__(self) -> None:
+        self.leaving, self.running, self._lock = False, 0, threading.Lock()
+
+    def __enter__(self) -> None:
+        with self._lock:
+            self.running += 1
+
+    def __exit__(self, *_: object) -> None:
+        with self._lock:
+            self.running -= 1
 
 
 def _question(address: str, body: bytes, ours: Search | None = None) -> tuple[str, dict[str, Any]]:
@@ -86,6 +115,7 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
     class Handler(BaseHTTPRequestHandler):
         server_version, sys_version, protocol_version = "people-finder", "", "HTTP/1.1"
         timeout = 30
+        work = _Work()
 
         def do_GET(self) -> None:
             self._say(200, {"ok": True}) if self.path == "/healthz" else self._say(
@@ -93,6 +123,10 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
             )
 
         def do_POST(self) -> None:
+            with self.work:
+                self._answer()
+
+        def _answer(self) -> None:
             try:
                 length = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -107,6 +141,8 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
             body = self.rfile.read(length)
             if secret and not hmac.compare_digest(self.headers.get("X-Internal", "").encode(), secret.encode()):
                 return self._say(403, {"error": "forbidden", "message": "not yours to ask", **nothing})
+            if self.work.leaving:
+                return self._leaving()
             if self.path not in finders:
                 return self._say(404, {"error": "not_found", "message": f"POST {', '.join(finders)}", **nothing})
             if self.path == "/collect":
@@ -118,6 +154,8 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
             if not free.acquire(timeout=20):
                 return self._say(503, {"error": "busy", "message": "too many questions at once", **nothing})
             try:
+                if self.work.leaving:  # while it waited for a place
+                    return self._leaving()
                 answer = finders[self.path].find(website, **more)
                 said = answer.as_kept() if hasattr(answer, "as_kept") else answer.as_dict()
                 self._say(502 if answer.trouble else 200, said)  # 502: with the cost, and nothing to keep
@@ -140,6 +178,13 @@ def handler(finders: Mapping[str, Any], secret: str = "", at_once: int = 12) -> 
                 self._say(500, {"error": "broken", "message": "the finder broke on this one"})
             finally:
                 free.release()
+
+        def _leaving(self) -> None:
+            self.close_connection = True
+            self._say(
+                503,
+                {"error": "leaving", "message": "this server is about to stop and has not begun with it", **nothing},
+            )
 
         def _collect(self, body: bytes) -> None:
             """Not a question of anybody: it waits for no place and takes none."""

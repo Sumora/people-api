@@ -78,7 +78,8 @@ export class Finder extends Container<Env> {
         }
       }
       const res = await this.containerFetch(`http://finder${path}`, request(body, internal), 8080);
-      return { asked: true, status: res.status, text: await res.text() };
+      const text = await res.text();
+      return { asked: !notBegun(res.status, text), status: res.status, text };
     } finally {
       this.asking--;
     }
@@ -94,6 +95,16 @@ export class Finder extends Container<Env> {
     await this.start8080();
     this.renewActivityTimeout();
   }
+}
+
+/**
+ * With these words nobody has begun with the question, so another container may be asked: the finder says that it is about to
+ * stop, because a new version comes; or `Container` says that it could not start one, or that nobody listens in it. Of a
+ * connection that broke we do not know that, and it could cost twice.
+ */
+function notBegun(status: number, text: string): boolean {
+  if (status === 503) return text.startsWith('{"error": "leaving"') || text.startsWith("There is no Container instance available");
+  return status === 500 && /^(Failed to start container: |Error proxying request to container: .*the container is not listening)/i.test(text);
 }
 
 const request = (body: string, internal: string) => ({
