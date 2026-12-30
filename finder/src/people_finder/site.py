@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import cache
 from urllib.parse import urljoin
 
 from whorunsit import evidence, pages, reading, registers, web
@@ -22,6 +23,8 @@ from .search import Result
 reading.AN_OLD_ARTICLE = timedelta(days=1_100)
 # A server answers thousands of questions: what it remembers of robots.txt, and what it takes of one page, has to stay small.
 web.HOSTS_KEPT, web.ROBOTS_BYTES, web.PAGE_BYTES = 300, 60_000, 1_500_000
+# Each question has a reader of its own, and each reader read the list of trusted certificates anew: more work for the processor than many a page.
+web._trusted = cache(web._trusted)
 QUICK_PAGES = 3  # beside the front page, while the first search runs
 MOST_PAGES = 13  # of one website
 MOST_LETTERS = 6_500  # of it that go into one question
