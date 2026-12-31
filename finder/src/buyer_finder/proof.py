@@ -28,6 +28,7 @@ from whorunsit.web import Page, one_website, registrable
 
 from people_finder import site
 from people_finder.model import Model
+from people_finder.parked import PARKED
 from people_finder.question import fold
 from people_finder.search import KeyRefused, Search
 from signal_finder import own, web
@@ -411,7 +412,7 @@ class Desk:
         enough, and a website that lets no program in is believed by its address, or by what a search shows of it."""
         its = self.front_of(website)
         if not its.page.text:
-            gone = its.page.reason in (NOBODY_THERE, "not found", "not a public address", "closed source")
+            gone = its.page.reason in (NOBODY_THERE, PARKED, "not found", "not a public address", "closed source")
             if gone or not self.may_be(story.company, website):
                 return None
             if shown and self._is_about(f"{shown.title} {shown.text}", story, text):

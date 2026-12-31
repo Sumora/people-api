@@ -39,6 +39,7 @@ from whorunsit.web import Page, one_website, registrable
 
 from people_finder import post, site
 from people_finder.model import Model
+from people_finder.parked import PARKED
 from people_finder.post import WHOLE
 from people_finder.question import bare
 from people_finder.search import KeyRefused, Search
@@ -95,6 +96,7 @@ CHECK_LETTERS = 700  # of a page for the second look
 #: news or an advertisement. And nobody is said to be in trouble by one stranger.
 NOT_BY_ONE = ("launch", "award", "trouble")
 NOBODY_THERE = "no such site"  # what the reader says when an address leads nowhere
+NO_COMPANY = (NOBODY_THERE, PARKED)  # then news about somebody of the same name is no news of this company
 _MANY_LANDS = frozenset(
     ["united", "south", "north", "east", "west", "republic", "islands", "saint"]
 )  # these words name several lands
@@ -210,7 +212,7 @@ class _Run:
     def answer(self) -> Answer:
         fronting = self._start(self._front)
         self._until(fronting, FRONT_SECONDS, None)
-        if self.its.page.reason == NOBODY_THERE:
+        if self.its.page.reason in NO_COMPANY:
             return self._say([])
         news, hiring = self._start(self._own_news, fronting), self._start(self._jobs, fronting)
         others = [self._start(self._hacker_news, news), self._start(self._gdelt)]
@@ -219,6 +221,8 @@ class _Run:
         self._until(fronting, SLOWEST_FRONT, None)
         if not fronting.done():
             self.ends = SLOWEST_FRONT
+        if self.its.page.reason == PARKED:  # it was slow to say so
+            return self._say([])
         mine = self._its_own(news, self.ends, [])
         theirs = [one for some in others for one in self._until(some, self.ends, [])]
         try:
@@ -425,6 +429,8 @@ class _Run:
             why += f"nothing that could be proved happened there in the last {self.days} days"
             if self.its.page.reason == NOBODY_THERE:
                 why = "there is no website at this address"
+            elif self.its.page.reason == PARKED:
+                why = f"{PARKED}, so nobody can say which news is about its company"
         return Answer(
             website=self.website,
             company=self.known.name or self.its.name,
@@ -645,7 +651,7 @@ class _Run:
         while the pages themselves are opened."""
         assert self.search
         self._until(fronting, NAME_SECONDS, None)
-        if self.its.page.reason == NOBODY_THERE:
+        if self.its.page.reason in NO_COMPANY:
             return []
         if not self.its.page.text:  # the address alone is a poor name
             guess = question.guessed(self.model, self.website)

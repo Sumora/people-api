@@ -13,6 +13,7 @@ from whorunsit.find import Site, _start
 from whorunsit.lines import Sheet, read
 from whorunsit.web import Page, registrable
 
+from people_finder.parked import nothing_there
 from people_finder.question import fold
 
 from .days import given
@@ -281,6 +282,8 @@ class Its:
 def front(website: str, reader: object) -> Its:
     page = Site(_start(website), reader).front  # type: ignore[arg-type]
     sheet = read(page.text) if page.text else Sheet()
+    if empty := nothing_there(website, page, sheet):
+        page, sheet = Page(page.url, page.status, "", empty), Sheet()
     return Its(website, page, sheet, called(sheet, website))
 
 

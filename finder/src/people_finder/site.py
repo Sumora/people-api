@@ -19,7 +19,8 @@ from whorunsit.lines import Sheet, read
 from whorunsit.removed import registrable
 from whorunsit.web import Page, Reader, one_website
 
-from .question import REGISTER, fold, host
+from .parked import BROKEN, broken, nothing_there
+from .question import REGISTER, fold, host, names_website
 from .search import Result
 
 reading.AN_OLD_ARTICLE = timedelta(days=1_100)
@@ -57,6 +58,7 @@ class Front:
     called: str = ""
     about: str = ""
     landed: str = ""
+    empty: str = ""  # why it does not say whose website it is; then nothing else is in here
 
 
 class _Shared:
@@ -131,9 +133,10 @@ class Memory:
 def front(website: str, reader: Memory) -> Front:
     with one_website():
         page = Site(_start(website), reader).front
-    if not page.text:
-        return Front()
-    sheet = read(page.text)
+        sheet = read(page.text) if page.text else Sheet()
+        empty = nothing_there(website, page, sheet) or broken(website, page, reader.get)
+    if empty or not page.text:
+        return Front(empty=empty)
     return _front(sheet, page.url)
 
 
@@ -147,9 +150,15 @@ def quick(website: str, reader: Memory, seconds: float, tell: Callable[[Front], 
     ends = time.monotonic() + seconds
     with one_website():
         site = Site(_start(website), reader)
-        if not site.front.text:
+        sheet = read(site.front.text) if site.front.text else Sheet()
+        if empty := nothing_there(website, site.front, sheet):
+            tell(Front(empty=empty))
             return []
-        sheet = read(site.front.text)
+        if not site.front.text:
+            if site.front.reason == "not found":
+                tell(Front(empty=BROKEN))  # should the look at its other address take too long
+            tell(Front(empty=broken(website, site.front, reader.get)))
+            return []
         tell(_front(sheet, site.front.url))
         tour, home = pages.Tour(site.front.url, sheet), registrable(site.front.url)
         sheets = [("home", site.front.url, sheet)]
@@ -200,8 +209,16 @@ def own_pages(website: str, reader: Memory) -> tuple[list[Result], str]:
     return found, _about(book.sheets[0][2]) if book.sheets else ""
 
 
-def opened(results: Sequence[Result], company: str, website: str, reader: Memory, most: int = 2) -> list[Result]:
-    """The best pages a search points to, opened: of each only the lines around a word for a job."""
+def answers(urls: Sequence[str], reader: Memory) -> bool:
+    """Is there still a page at one of these addresses? One that is shut or slow counts: somebody is there."""
+    with one_website():
+        return any(reader.get(url).reason not in ("not found", "no such site", "cannot connect") for url in urls)
+
+
+def opened(
+    results: Sequence[Result], company: str, website: str, reader: Memory, most: int = 2, tell: bool = False
+) -> list[Result]:
+    """The best pages a search points to, opened: of each only the lines around a word for a job; with `tell` also whether it names or links the website."""
     words = [word for word in fold(company).split() if len(word) > 2] or [website.partition(".")[0]]
     good = [
         one
@@ -218,11 +235,14 @@ def opened(results: Sequence[Result], company: str, website: str, reader: Memory
             page = reader.get(one.url)
         if not page.text or pages.asks_for_a_human(page.text):
             continue
-        lines, near = [line for line in read(page.text).lines if len(line) > 2], set[int]()
+        sheet = read(page.text)
+        lines, near = [line for line in sheet.lines if len(line) > 2], set[int]()
         for at, line in enumerate(lines):
             if JOB.search(line):
                 near.update(range(max(0, at - 2), min(len(lines), at + 3)))
         if text := " | ".join(lines[at][:300] for at in sorted(near))[:1_500]:
+            if tell and any(names_website(website, one) for one in [*lines, *(href for _, href, _ in sheet.links)]):
+                text = f"This page names {website} | {text}"
             found.append(Result(one.url, one.title, text))
     return found
 

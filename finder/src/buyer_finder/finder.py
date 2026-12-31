@@ -32,6 +32,7 @@ from whorunsit.lines import read
 from whorunsit.web import Page, one_website, registrable
 
 from people_finder.model import Model
+from people_finder.parked import PARKED
 from people_finder.post import WHOLE
 from people_finder.search import KeyRefused, Search
 from signal_finder import own
@@ -225,6 +226,8 @@ class _Run:
             text = self._own_words()
             if self.its.page.reason == NOBODY_THERE:
                 return "there is no website at this address"
+            if self.its.page.reason == PARKED:
+                return PARKED
             if not text:
                 return "your website cannot be read, so nobody knows what you sell"
             self.selling = question.understand(self.model, self.website, text) or question.understand(
@@ -244,7 +247,7 @@ class _Run:
         """The words of its own website. Where it cannot be opened, what the search shows of it."""
         desk = self.desk
         self.its = desk.wait(desk.start(desk.front_of, self.website), FRONT_SECONDS, self.its)
-        if self.its.page.reason == NOBODY_THERE:
+        if self.its.page.reason in (NOBODY_THERE, PARKED):
             return ""
         text = ""
         if " ".join(self.its.sheet.lines):

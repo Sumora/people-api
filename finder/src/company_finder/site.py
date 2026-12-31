@@ -29,6 +29,7 @@ from whorunsit.web import REASONS, Page, one_website
 from whorunsit.words import TWO_LETTERS, fold
 from whorunsit.words import find as hits
 
+from people_finder import parked
 from people_finder.question import host
 from people_finder.site import SHUT, Memory
 
@@ -59,18 +60,6 @@ _SMALL_PRINT = re.compile(
 #: The titles of the gambling pages that are put on hacked websites and on addresses given up.
 _GAMBLING = re.compile(
     r"\b(?:slots?|gacor|maxwin|scatter|togel|judi|rtp|situs|bandar|taruhan|sbobet|casinos?|jackpot|poker|mahjong|baccarat|free spins|betting|[a-z]{3,}(?:88|77|69|138|303|777|365))\b",
-    re.I,
-)
-#: What stands on an address that its company has given up, and on one where nothing stands yet.
-_FOR_SALE = re.compile(
-    r"\b(?:this|the|your) domain (?:name )?(?:is |may be |might be )?(?:for sale|parked)|\bdomain (?:name )?(?:is |may be )?for sale|buy this domain|domain parking|hugedomains|sedo domain|(?<![\w.@-])dan\.com|afternic|"
-    r"diese domain steht|domena (?:jest )?na sprzedaz|\b(?:ce (?:nom de )?domaine|nom de domaine) (?:est )?a vendre|(?:este|questo) dominio (?:esta |e )?(?:en|in) vend",
-    re.I,
-)
-_EMPTY = re.compile(
-    r"domain (?:name )?(?:is )?(?:available|has expired)|(?:this|the) (?:web)?site is (?:for sale|not published|currently unavailable)|account (?:has been )?suspended|"
-    r"(?:website|site|page) is (?:coming soon|under (?:construction|maintenance))|under maintenance|(?:web)?site (?:has )?expired|default (?:web )?page|welcome to nginx|"
-    r"apache2? (?:ubuntu|debian|http server)|index of /|this site can.t be reached|diese domain ist|domena jest|strona w budowie",
     re.I,
 )
 FOR_SALE, GAMBLING = "the address is for sale", "a gambling page stands on this address now"
@@ -330,9 +319,9 @@ def _nobody_there(website: str, front: Page, sheet: Sheet) -> str:
     text = " ".join(_first(sheet))
     if pages.asks_for_a_human(front.text):
         return "the website wants to know whether we are a machine, and we are"
-    if len(text) < 1_500 and _FOR_SALE.search(fold(f"{sheet.about.get('title', '')} {text}")):
+    if len(text) < 1_500 and parked.FOR_SALE.search(fold(f"{sheet.about.get('title', '')} {text}")):
         return FOR_SALE
-    if len(text) < 1_500 and _EMPTY.search(fold(f"{sheet.about.get('title', '')} {text}")):
+    if len(text) < 1_500 and parked.EMPTY.search(fold(f"{sheet.about.get('title', '')} {text}")):
         return "nothing stands on its front page yet"
     if reading.never_filled_in(sheet):
         return "its front page is a template that nobody has filled in"

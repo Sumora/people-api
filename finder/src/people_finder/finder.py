@@ -27,8 +27,9 @@ from whorunsit.removed import is_removed
 
 from . import site
 from .model import Model
+from .parked import BROKEN
 from .post import WHOLE
-from .question import LIKELY, NOBODY, WEAK, Company, Pick, bare, half, level, pick, stands, who
+from .question import LIKELY, NOBODY, WEAK, Company, Pick, bare, half, is_own, level, pick, stands, tells, who
 from .search import KeyRefused, Result, Search
 
 __all__ = ["Answer", "Finder", "NotAWebsite"]
@@ -145,14 +146,16 @@ class _Run:
         self.website, self.given, self.country, self.model, self.search = website, company, country, model, search
         self.began, self.reader, self.pool = time.monotonic(), site.Memory(), ThreadPoolExecutor(6)
         self.results: list[Result] = []
+        self.empty = ""  # why its website does not say whose it is: then the name of the company proves nothing
         self.model.until = self.began + WHOLE
         if self.search:
             self.search.until = self.began + WHOLE
 
     def answer(self) -> Answer:
         if not self.search:
-            found = self._own_website(site.front(self.website, self.reader))
-            return self._say(found, "3")
+            its = site.front(self.website, self.reader)
+            self.empty = its.empty
+            return self._say(self._own_website(its), "3")
         boss = BOSS.get(self.website.rpartition(".")[2], "")
         named = f"{self.given} ({self.website}) {self.country}".strip() if self.given else self.website
         fronts: list[site.Front] = []
@@ -161,13 +164,17 @@ class _Run:
             self.search.find, f"who runs {named} {boss} CEO owner founder managing director"
         ).result()[:8]
         own = _wait(reading, QUICK_SECONDS + 2 - (time.monotonic() - self.began), [])
-        its = fronts[0] if fronts else site.Front()
-        if not its.about:  # it cannot be read: perhaps the search knows its pages
+        its = fronts[-1] if fronts else site.Front()
+        if not its.about and its.empty in ("", BROKEN):  # it cannot be read: perhaps the search knows its pages
             own = self.search.find(f"{boss} CEO founder owner managing director team about", self.website)[:5]
         self.results = _once(own, wide)
-        naming = self.pool.submit(
-            who, self.model, self.website, self.given or its.called, its.about[:900], self.results
-        )
+        if its.empty == BROKEN:
+            still = [one.url for one in self.results if is_own(one, self.website)][:2]
+            if still and _wait(self.pool.submit(site.answers, still, self.reader), QUICK_SECONDS, True):
+                its = site.Front()
+        self.empty = its.empty
+        shown = [one for one in self.results if tells(one, self.website)] if its.empty else self.results
+        naming = self.pool.submit(who, self.model, self.website, self.given or its.called, its.about[:900], shown)
         first = self._pick(self._head(its), self.results, 700)
         if first and first.settled:
             return self._say(first, "1")
@@ -186,7 +193,9 @@ class _Run:
 
     def _deep(self, head: str, its: site.Front, company: Company, best: Pick | None) -> Answer:
         """Its own website page by page, and beside it the pages the searches point to."""
-        opening = self.pool.submit(site.opened, self.results, company.name, self.website, self.reader)
+        opening = self.pool.submit(
+            site.opened, self.results, company.name, self.website, self.reader, tell=bool(self.empty)
+        )
         own = _wait(self.pool.submit(self._own_website, its), SITE_SECONDS, Pick())
         if own.settled:
             return self._say(own, "3", company)
@@ -203,6 +212,8 @@ class _Run:
         return self._say(best, "3", company)
 
     def _own_website(self, its: site.Front) -> Pick:
+        if its.empty:
+            return Pick(doubt=its.empty)
         found, about = site.own_pages(self.website, self.reader)
         if not found:
             return Pick(doubt="the website cannot be read" if not its.about else "its pages name nobody")
@@ -226,12 +237,17 @@ class _Run:
             lines.append(f"Its front page says: {its.about[:900]}")
         if its.landed and self.website.partition(".")[0] not in its.landed:
             lines.append(f"The address leads on to {its.landed}")
+        if its.empty:
+            lines.append(
+                f"Nothing can be learned from the website itself: {its.empty}. A company of the same name may be somebody else: "
+                f"a result is about this company only if it, or another result about the same company in the same place, shows {self.website}."
+            )
         return "\n".join(lines)
 
     def _pick(
         self, head: str, results: list[Result], letters: int = 450, company: Company | None = None
     ) -> Pick | None:
-        return pick(self.model, self.website, head, results, letters, company) if results else None
+        return pick(self.model, self.website, head, results, letters, company, self.empty) if results else None
 
     def _say(self, found: Pick | None, step: str, company: Company | None = None) -> Answer:
         found = found or Pick(
@@ -244,6 +260,8 @@ class _Run:
                 NOBODY,
                 "somebody was named, but not surely enough" if name else found.doubt or "no page names anybody",
             )
+            if self.empty:
+                why = f"{self.empty}, and no page that names it says who runs it"
         elif is_removed(name, self.website):
             how, why = NOBODY, "whoever runs it asked not to be named here"
         shown = how != NOBODY

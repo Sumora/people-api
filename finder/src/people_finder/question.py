@@ -151,9 +151,16 @@ def who(model: Model, website: str, called: str, about: str, results: Sequence[R
 
 
 def pick(
-    model: Model, website: str, head: str, results: Sequence[Result], letters: int = 450, company: Company | None = None
+    model: Model,
+    website: str,
+    head: str,
+    results: Sequence[Result],
+    letters: int = 450,
+    company: Company | None = None,
+    empty: str = "",
 ) -> Pick | None:
-    """Who runs it, by these pages? None when the model gave no answer."""
+    """Who runs it, by these pages? None when the model gave no answer. `empty` says why the website itself does not show whose it is: then somebody
+    counts only when a page ties their company to this very address, and only a page of somebody else makes it sure."""
     shown = "\n".join(
         f"[{number}] {_short(one.url)} | {one.title} | {one.text[:letters]}" for number, one in enumerate(results, 1)
     )
@@ -175,7 +182,17 @@ def pick(
     settled = said["sure"] == SURE and all(
         one.get("same_company") == "yes" and one.get("today") == "yes" for one in his
     )
-    if settled and not any(_is_theirs(one, website, company) for one in held):
+    theirs = [one for one in held if _is_theirs(one, website, company)]
+    if empty:
+        theirs = _tied(held, results, website, company)
+        if not theirs:
+            return Pick(doubt=empty, candidates=candidates)
+        best = next((one for one in [best, *theirs] if tells(one, website)), best if best in theirs else theirs[0])
+        doubt = f"{doubt} | {empty}".strip(" |")
+        # What a search has kept of the website itself may be from whoever had it before.
+        held, others = ([one for one in some if not is_own(one, website)] for some in (held, results))
+        theirs = _tied(held, others, website, company)
+    if settled and not theirs:
         doubt = f"{doubt} | {NOT_NAMED}".strip(" |")
     elif settled and not _proven(held, website):
         doubt = f"{doubt} | {ONE_PAGE}".strip(" |")
@@ -191,10 +208,9 @@ def level(found: Pick) -> str:
 
 def _proven(held: Sequence[Result], website: str) -> bool:
     """One stranger's page is not enough: its own website, an official register, or two websites that say the same."""
-    places = {host(one.url) for one in held}
     return (
-        len(places) > 1
-        or any(place == website or place.endswith(f".{website}") for place in places)
+        len({host(one.url) for one in held}) > 1
+        or any(is_own(one, website) for one in held)
         or any(one.title.startswith(REGISTER) for one in held)
     )
 
@@ -204,11 +220,29 @@ def names_website(website: str, text: str) -> bool:
     return bool(re.search(rf"(?<![\w-]){re.escape(website)}(?![\w-]|\.[a-z]{{2,3}}(?![\w-]))", text.lower()))
 
 
+def is_own(one: Result, website: str) -> bool:
+    """Is this a page of the website itself?"""
+    return host(one.url) == website or host(one.url).endswith(f".{website}")
+
+
+def tells(one: Result, website: str) -> bool:
+    """Does this page name the very address?"""
+    return names_website(website, f"{one.url} {one.title} {one.text}")
+
+
 def _is_theirs(one: Result, website: str, company: Company | None) -> bool:
-    text = f"{one.url} {one.title} {one.text}"
-    if names_website(website, text):
-        return True
-    there, name = fold(text), fold(company.name) if company else ""
+    return tells(one, website) or _names_company(one, company)
+
+
+def _tied(held: Sequence[Result], results: Sequence[Result], website: str, company: Company | None) -> list[Result]:
+    """Those that name the address, or the same company in the same place as a page that does."""
+    known = any(tells(one, website) and _names_company(one, company) for one in results)
+    return [one for one in held if tells(one, website) or (known and _names_company(one, company))]
+
+
+def _names_company(one: Result, company: Company | None) -> bool:
+    """Its name together with its place: the name alone may be that of somebody else."""
+    there, name = fold(f"{one.url} {one.title} {one.text}"), fold(company.name) if company else ""
     places = [word for word in fold(f"{company.town} {company.country}").split() if len(word) > 3] if company else []
     return bool(name) and name in there and any(place in there for place in places)
 

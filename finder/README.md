@@ -38,6 +38,8 @@ Read the terms of your search service before you build something public on it. S
 
 A model reads the passages and names a person. Code then checks the model: the name has to stand on the page it points to. "Sure" needs more: a page that names this very company, a person who runs it today, and proof from the company's own website, an official register or two websites that agree.
 
+A website that is parked, for sale, empty or broken proves nothing, and neither does a company of the same name. Then somebody is named only when another page ties their company to this very address; otherwise nobody is. A website that only shuts us out, is slow or needs JavaScript does not count as empty.
+
 On 79 companies, with Linkup as the search, it took 2.3 searches and 1.3 cents a company at list prices, 0.2 of it for the model. Half of the answers came within 11 seconds, one in ten took more than 31.
 
 ## How it finds who has a reason to buy from you
