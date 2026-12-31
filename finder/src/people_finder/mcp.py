@@ -160,7 +160,7 @@ def _tool(name: str) -> dict[str, Any]:
             "required": ["website"],
             "additionalProperties": False,
         },
-        "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True},
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True},
     }
 
 

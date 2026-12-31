@@ -40,7 +40,8 @@ export function toolsOf(env: Env) {
     title: WORDS[k].asks,
     description: `${WORDS[k].asks} ${WORDS[k].gives} Give ${WORDS[k].whose}. Each answer has the page that says so and how sure it is ("sure" or "likely"). Costs ${n.price[k]} of the user's credit ${WORDS[k].paid}, nothing otherwise.${k === "buyers" ? ` ${READ_FIRST}` : ""} Takes 2 to 30 seconds. Answers can be wrong, so show the source.`,
     inputSchema: { type: "object", properties: FIELDS[k], required: ["website"], additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    // Not idempotent: asking again costs credit again.
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }));
 }
 
